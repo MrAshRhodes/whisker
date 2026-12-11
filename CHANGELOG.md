@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- Keep mouse serial numbers out of the system log: devices are logged by vendor and product id only, with a note when a serial number was part of the id ([#52]).
+- Quit the normal way when Whisker is stopped with `kill`, `killall` or Ctrl-C (`SIGTERM`, `SIGINT`), so pointer and wheel values are put back, a Click Lock or held button is let go and the latest settings are saved ([#53]).
+- Notice that Input Monitoring has been allowed as soon as you return to Whisker, instead of waiting for Allow Input Monitoring… to be pressed again ([#54]).
+- Try the event tap again, with growing pauses, when macOS refuses it although Accessibility is allowed, instead of staying switched off until Whisker is restarted ([#55]).
+- Let go of a click, or stop a repeating key, that a mapped button was holding when its mouse is unplugged or disconnects, and stop that lost press from preventing Click Lock and chords ([#56]).
+
 ## [0.2.0] - 2026-11-13
 
 ### Added
@@ -88,3 +96,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#31]: https://github.com/MrAshRhodes/whisker/issues/31
 [#32]: https://github.com/MrAshRhodes/whisker/issues/32
 [#36]: https://github.com/MrAshRhodes/whisker/issues/36
+[#52]: https://github.com/MrAshRhodes/whisker/issues/52
+[#53]: https://github.com/MrAshRhodes/whisker/issues/53
+[#54]: https://github.com/MrAshRhodes/whisker/issues/54
+[#55]: https://github.com/MrAshRhodes/whisker/issues/55
+[#56]: https://github.com/MrAshRhodes/whisker/issues/56

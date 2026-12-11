@@ -270,7 +270,7 @@ final class WheelController: ObservableObject {
         }
 
         if let (control, issue) = failure {
-            wheelLog.error("Native wheel \(control.rawValue, privacy: .public) failed for \(id, privacy: .public); rolling back")
+            wheelLog.error("Native wheel \(control.rawValue, privacy: .public) failed for \(Log.deviceLabel(id), privacy: .public); rolling back")
             let restored = restore(id, force: true)
             statuses[id]?[control] = .failed(issue)
             if !restored { statuses[id]?[control] = .failed(.restoreFailed) }
@@ -279,7 +279,7 @@ final class WheelController: ObservableObject {
         for control in wanted.requestedControls { statuses[id]?[control] = .active }
         activeDevices.insert(id)
         restoreFailures.remove(id)
-        wheelLog.info("Native wheel applied for \(id, privacy: .public)")
+        wheelLog.info("Native wheel applied for \(Log.deviceLabel(id), privacy: .public)")
     }
 
     private static func fits(_ value: Int64, byteSize: Int) -> Bool {
@@ -304,7 +304,7 @@ final class WheelController: ObservableObject {
                 if current == .integer(item.original, byteSize: item.byteSize) {
                     remaining[name] = nil
                 } else if !force, case .integer(let value, _) = current, value != item.written {
-                    wheelLog.notice("Leaving \(name, privacy: .public) for \(id, privacy: .public): changed outside Whisker")
+                    wheelLog.notice("Leaving \(name, privacy: .public) for \(Log.deviceLabel(id), privacy: .public): changed outside Whisker")
                     remaining[name] = nil
                 } else if hardware.write(control, value: item.original, byteSize: item.byteSize, service: service),
                           hardware.read(control, service: service) == .integer(item.original, byteSize: item.byteSize) {
@@ -318,12 +318,12 @@ final class WheelController: ObservableObject {
             setRecord(nil, for: id)
             restoreFailures.remove(id)
             activeDevices.remove(id)
-            wheelLog.info("Restored wheel for \(id, privacy: .public)")
+            wheelLog.info("Restored wheel for \(Log.deviceLabel(id), privacy: .public)")
             return true
         }
         setRecord(record, for: id)
         restoreFailures.insert(id)
-        wheelLog.error("Couldn’t put the wheel back for \(id, privacy: .public); keeping its original values on record")
+        wheelLog.error("Couldn’t put the wheel back for \(Log.deviceLabel(id), privacy: .public); keeping its original values on record")
         return false
     }
 

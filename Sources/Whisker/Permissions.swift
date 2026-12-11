@@ -11,6 +11,8 @@ final class AccessibilityPermission: ObservableObject {
     private var timer: Timer?
     private let check: () -> Bool
     var onChange: ((Bool) -> Void)?
+    /// Called after every poll, whether or not the grant changed, for work that has to be retried while access is held.
+    var onPoll: (() -> Void)?
 
     init(check: @escaping () -> Bool = { AXIsProcessTrusted() }) {
         self.check = check
@@ -25,12 +27,18 @@ final class AccessibilityPermission: ObservableObject {
         onChange?(trusted)
     }
 
+    /// One check of the grant, then whatever wants to run on every tick.
+    func poll() {
+        refresh()
+        onPoll?()
+    }
+
     /// Checks every second for as long as Whisker runs, so access granted or taken away in System Settings
     /// starts or stops the event tap straight away.
     func startPolling() {
         guard timer == nil else { return }
         timer = Timer.scheduledTimer(withTimeInterval: 1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.refresh() }
+            MainActor.assumeIsolated { self?.poll() }
         }
     }
 

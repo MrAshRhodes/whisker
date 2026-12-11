@@ -6,6 +6,8 @@ import WhiskerCore
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private let model = AppModel()
     private var statusItem: NSStatusItem?
+    /// Kept for as long as the app runs, so a stop signal quits through `applicationWillTerminate`.
+    private var quitSignals: QuitSignals?
     private lazy var settingsWindow: HostingWindowController = HostingWindowController(title: "Whisker Settings", size: NSSize(width: 760, height: 540), resizable: true) { [model] in
         SettingsView().environmentObject(model)
     }
@@ -15,6 +17,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
+        quitSignals = QuitSignals {
+            MainActor.assumeIsolated {
+                Log.app.info("Stop signal received; quitting")
+                NSApp.terminate(nil)
+            }
+        }
         _ = UpdateController.shared
         NSApp.mainMenu = makeMainMenu()
         model.onStatusChange = { [weak self] in self?.refreshStatusItem() }

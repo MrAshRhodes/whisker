@@ -271,6 +271,10 @@ final class EventEngine: @unchecked Sendable {
             for (_, action) in state.processor.releaseSwaps(unlessConnected: connected) {
                 synthesizer.perform(action, phase: .up, at: location, flags: [], clickState: 1)
             }
+            // Nor can a click or a repeating key that one of its buttons was holding for a mapping.
+            for (_, action) in state.processor.releaseHeld(unlessConnected: connected) {
+                synthesizer.perform(action, phase: .up, at: location, flags: [], clickState: 1)
+            }
             // An auto-scroll follows the pointer, whichever mouse moves it, and which one started it is not
             // recorded. Any change to the set of mice ends it rather than guess what the new set means for it.
             state.processor.cancelAutoScroll()

@@ -83,7 +83,7 @@ final class SettingsStore: ObservableObject {
             settings = loaded
             loadIssues = issues
             for issue in issues {
-                Log.settings.warning("Repaired settings: \(issue.description, privacy: .public)")
+                Log.settings.warning("Repaired settings: \(Log.redactingDeviceSerials(issue.description), privacy: .public)")
             }
         } catch SettingsCodec.Failure.newerSchema(let version) {
             readOnlyReason = SettingsCodec.Failure.newerSchema(version).errorDescription

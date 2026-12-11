@@ -754,3 +754,94 @@ struct EventEngineSwapTests {
         #expect(engine.handle(.leftMouseDown, Self.event(.leftMouseDown, button: 0)) != nil)
     }
 }
+
+@Suite("Event engine lost mouse")
+struct EventEngineLostMouseTests {
+    typealias Recorder = EventEngineTests.Recorder
+
+    static let mouse = DeviceAttribution(id: "046d:c52b", exact: true)
+    static let other = "1234:abcd"
+    static let click = Action.click(button: 0, modifiers: [])
+    static let repeating = Action.shortcut(KeyShortcut(keyCode: 0x7C), repeatWhileHeld: true)
+
+    static func makeEngine(_ recorder: Recorder, action: Action = click, attributed: Bool = true) -> EventEngine {
+        var settings = WhiskerSettings()
+        settings.profiles[0].mappings = [Mapping(trigger: .button(3), action: action)]
+        let engine = EventEngine(synthesizer: recorder, attribute: { _, _ in attributed ? mouse : nil }, frontmostApp: { nil })
+        engine.update(settings)
+        return engine
+    }
+
+    @Test func aMouseLostWhileItsButtonHoldsAMappedClickLetsGoOnceAndItsOwnReleaseIsNotRepeated() {
+        let recorder = Recorder()
+        let engine = Self.makeEngine(recorder)
+        #expect(engine.handle(.otherMouseDown, EventEngineTests.button3(down: true)) == nil)
+
+        engine.devicesChanged(connected: [])
+        #expect(recorder.calls == [
+            .init(action: Self.click, phase: .down, clickState: 1),
+            .init(action: Self.click, phase: .up, clickState: 1),
+        ])
+        engine.devicesChanged(connected: [])
+        #expect(recorder.calls.count == 2)
+    }
+
+    @Test func aMouseLostWhileItsButtonRepeatsAKeyStopsTheRepeat() {
+        let recorder = Recorder()
+        let engine = Self.makeEngine(recorder, action: Self.repeating)
+        #expect(engine.handle(.otherMouseDown, EventEngineTests.button3(down: true)) == nil)
+
+        engine.devicesChanged(connected: [])
+        #expect(recorder.calls.map(\.phase) == [.down, .up])
+        #expect(recorder.calls.map(\.action) == [Self.repeating, Self.repeating])
+    }
+
+    @Test func aPressStaysHeldWhileItsMouseIsStillConnected() {
+        let recorder = Recorder()
+        let engine = Self.makeEngine(recorder)
+        #expect(engine.handle(.otherMouseDown, EventEngineTests.button3(down: true)) == nil)
+
+        engine.devicesChanged(connected: [Self.mouse.id, Self.other])
+        engine.devicesChanged(connected: [Self.mouse.id])
+        #expect(recorder.calls.map(\.phase) == [.down])
+        #expect(engine.handle(.otherMouseUp, EventEngineTests.button3(down: false)) == nil)
+        #expect(recorder.calls.map(\.phase) == [.down, .up])
+    }
+
+    @Test func aPressThatCouldNotBeAttributedIsOnlyLetGoOnceNoMouseIsLeft() {
+        let recorder = Recorder()
+        let engine = Self.makeEngine(recorder, attributed: false)
+        #expect(engine.handle(.otherMouseDown, EventEngineTests.button3(down: true)) == nil)
+
+        engine.devicesChanged(connected: [Self.other])
+        #expect(recorder.calls.map(\.phase) == [.down])
+        engine.devicesChanged(connected: [])
+        #expect(recorder.calls.map(\.phase) == [.down, .up])
+    }
+
+    @Test func aPressOfAMouseThatHasGoneDoesNotKeepAClickLockFromStarting() {
+        let recorder = Recorder()
+        var settings = WhiskerSettings()
+        settings.general.experimentalClickLock = true
+        settings.profiles[0].mappings = [
+            Mapping(trigger: .button(3), action: .none),
+            Mapping(trigger: .button(4), action: .clickLock),
+        ]
+        let engine = EventEngine(synthesizer: recorder, attribute: { _, _ in Self.mouse }, frontmostApp: { nil }, movement: { _, _ in ReadyMovement() })
+        engine.update(settings)
+        #expect(engine.handle(.otherMouseDown, EventEngineTests.button3(down: true)) == nil)
+
+        engine.devicesChanged(connected: [])
+        engine.devicesChanged(connected: [Self.mouse.id])
+        let press = EventEngineTests.button3(down: true)
+        press.setIntegerValueField(.mouseEventButtonNumber, value: 4)
+        #expect(engine.handle(.otherMouseDown, press) == nil)
+        #expect(recorder.calls == [.init(action: .clickLock, phase: .down, clickState: 1)])
+    }
+
+    private final class ReadyMovement: ClickLockMovement {
+        var isReady: Bool { true }
+        func setEnabled(_ enabled: Bool) {}
+        func invalidate() {}
+    }
+}
