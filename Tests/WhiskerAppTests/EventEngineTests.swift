@@ -845,3 +845,70 @@ struct EventEngineLostMouseTests {
         func invalidate() {}
     }
 }
+
+@Suite("Event engine repeated press")
+struct EventEngineRepeatedPressTests {
+    typealias Recorder = EventEngineTests.Recorder
+
+    static let mouse = DeviceAttribution(id: "046d:c52b", exact: true)
+    static let click = Action.click(button: 0, modifiers: [])
+    static let repeating = Action.shortcut(KeyShortcut(keyCode: 0x7C), repeatWhileHeld: true)
+
+    static func makeEngine(_ recorder: Recorder, held: Action) -> EventEngine {
+        var settings = WhiskerSettings()
+        settings.profiles[0].mappings = [
+            Mapping(trigger: .button(3), action: held),
+            Mapping(trigger: .button(3), modifiers: .command, action: .navigate(.back)),
+        ]
+        let engine = EventEngine(synthesizer: recorder, attribute: { _, _ in mouse }, frontmostApp: { nil })
+        engine.update(settings)
+        return engine
+    }
+
+    @Test(arguments: [click, repeating])
+    func pressingAgainBeforeTheReleaseLetsGoOfTheFirstPressBeforeTheSecondActs(_ held: Action) {
+        let recorder = Recorder()
+        let engine = Self.makeEngine(recorder, held: held)
+        #expect(engine.handle(.otherMouseDown, EventEngineTests.button3(down: true)) == nil)
+        #expect(recorder.calls == [.init(action: held, phase: .down, clickState: 1)])
+
+        // The first release never arrived; the same button goes down again with a mapping of its own.
+        let again = EventEngineTests.button3(down: true)
+        again.flags = .maskCommand
+        #expect(engine.handle(.otherMouseDown, again) == nil)
+        #expect(recorder.calls == [
+            .init(action: held, phase: .down, clickState: 1),
+            .init(action: held, phase: .up, clickState: 1),
+            .init(action: .navigate(.back), phase: .once, clickState: 1),
+        ])
+
+        // Its real release changes nothing, and nothing is left to let go of at the end.
+        let release = EventEngineTests.button3(down: false)
+        release.flags = .maskCommand
+        #expect(engine.handle(.otherMouseUp, release) == nil)
+        #expect(recorder.calls.count == 3)
+        engine.devicesChanged(connected: [])
+        #expect(recorder.calls.count == 3)
+    }
+
+    @Test func aSwappedPressRepeatedBeforeItsReleaseLetsGoOfTheButtonItWasDeliveredAs() {
+        let recorder = Recorder()
+        var settings = WhiskerSettings()
+        settings.general.allowPrimaryButtonRemap = true
+        settings.devices[Self.mouse.id] = DeviceSettings(swapPrimarySecondary: true)
+        let engine = EventEngine(synthesizer: recorder, attribute: { _, _ in Self.mouse }, frontmostApp: { nil })
+        engine.update(settings)
+        let rightClick = Action.click(button: 1, modifiers: [])
+
+        let press = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left)!
+        #expect(engine.handle(.leftMouseDown, press) == nil)
+        let again = CGEvent(mouseEventSource: nil, mouseType: .leftMouseDown, mouseCursorPosition: .zero, mouseButton: .left)!
+        again.flags = .maskCommand
+        // A press with a modifier isn't swapped, so it goes through after the lost one is let go.
+        #expect(engine.handle(.leftMouseDown, again) != nil)
+        #expect(recorder.calls == [
+            .init(action: rightClick, phase: .down, clickState: 1),
+            .init(action: rightClick, phase: .up, clickState: 1),
+        ])
+    }
+}

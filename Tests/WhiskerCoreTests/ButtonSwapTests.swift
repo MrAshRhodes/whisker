@@ -246,6 +246,20 @@ struct ButtonSwapTests {
 
     // MARK: Cleanup
 
+    @Test func pressingAgainBeforeTheReleaseOfASwappedPressOwesTheButtonItWasDeliveredAs() {
+        var processor = EventProcessor()
+        let settings = swapping()
+        #expect(processor.process(event(.buttonDown(0)), settings: settings) == .perform(rightClick, .down))
+        // A clicked-through press (command held) isn't swapped, so nothing replaces the one that lost its release.
+        #expect(processor.process(event(.buttonDown(0), .command), settings: settings) == .passThrough)
+        let owed = processor.takeForgottenReleases()
+        #expect(owed.map(\.button) == [0])
+        #expect(owed.map(\.action) == [rightClick])
+        #expect(processor.takeForgottenReleases().isEmpty)
+        #expect(processor.process(event(.buttonUp(0), .command), settings: settings) == .passThrough)
+        #expect(processor.releaseAll().isEmpty)
+    }
+
     @Test func standingDownFinishesASwappedPressAndSwallowsItsRealRelease() {
         var processor = EventProcessor()
         let settings = swapping()

@@ -142,10 +142,12 @@ public struct SwappedPresses: Equatable, Sendable {
     }
 
     /// Forgets a press whose release never came, because the same mouse is pressing the button again. An event that
-    /// isn't exactly attributed can't say which mouse it is, so it forgets nothing.
-    public mutating func forget(_ button: Int, from device: DeviceAttribution?) {
-        guard let device, device.exact else { return }
-        presses.removeAll { $0.device == device.id && $0.button == button }
+    /// isn't exactly attributed can't say which mouse it is, so it forgets nothing. Returns the button the forgotten
+    /// press was delivered as, which still has to be released.
+    @discardableResult
+    public mutating func forget(_ button: Int, from device: DeviceAttribution?) -> Int? {
+        guard let device, device.exact, let index = presses.firstIndex(where: { $0.device == device.id && $0.button == button }) else { return nil }
+        return presses.remove(at: index).target
     }
 
     /// The button a drag of `button` is delivered as, when a press of it is being swapped.
