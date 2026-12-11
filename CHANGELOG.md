@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.2.1] - 2026-12-11
+
 ### Changed
 
 - Settings uses title-style capitalisation for every button and section heading, for example Identify Tilt-Wheel Controls…, Record Two-Button Chord…, Cancel Pointer Slowdown and Restore System Values. About says MIT Licence, and the Extra Button Discovery window describes what it does and doesn't watch in plain words ([#47]).
@@ -84,7 +86,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Settings stored as versioned JSON that is checked and repaired on load (an unreadable file is left untouched and not overwritten); the primary button can't be remapped without a modifier unless allowed.
 - Release workflow for signed and notarized builds with opt-in Sparkle in-app updates and a Homebrew cask.
 
-[Unreleased]: https://github.com/MrAshRhodes/whisker/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/MrAshRhodes/whisker/compare/v0.2.1...HEAD
+[0.2.1]: https://github.com/MrAshRhodes/whisker/compare/v0.2.0...v0.2.1
 [0.2.0]: https://github.com/MrAshRhodes/whisker/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/MrAshRhodes/whisker/releases/tag/v0.1.0
 [#9]: https://github.com/MrAshRhodes/whisker/issues/9
