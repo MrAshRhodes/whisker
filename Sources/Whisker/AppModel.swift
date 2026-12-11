@@ -87,6 +87,8 @@ final class AppModel: ObservableObject {
 
     var onStatusChange: (() -> Void)?
     private var runState: RunState
+    /// Paces new attempts to start the event tap while Accessibility is granted but macOS has refused one.
+    private var tapRetry = RetryPacing()
     private var cancellables: Set<AnyCancellable> = []
     private var observers: [NSObjectProtocol] = []
 
@@ -275,6 +277,7 @@ final class AppModel: ObservableObject {
             guard let self else { return }
             if trusted { self.startEngine() } else { self.stopEngine() }
         }
+        permission.onPoll = { [weak self] in self?.retryEngineIfNeeded() }
         if permission.isTrusted { startEngine() }
         permission.startPolling()
 
@@ -300,6 +303,10 @@ final class AppModel: ObservableObject {
             self?.engine.cancelAutoScroll()
             self?.engine.setDisplays(PointerOrientationTap.activeDisplays())
         })
+        // Input Monitoring is allowed in a system prompt or in System Settings, so coming back to Whisker is when to look again.
+        observers.append(NotificationCenter.default.addObserver(forName: NSApplication.didBecomeActiveNotification, object: nil, queue: .main) { [weak self] _ in
+            self?.devices.recheckIdentification()
+        })
         // Read here, never in the tap: smoothing stands aside while Reduce Motion is on, and live when it changes.
         engine.setReduceMotion(NSWorkspace.shared.accessibilityDisplayShouldReduceMotion)
         observers.append(center.addObserver(forName: NSWorkspace.accessibilityDisplayOptionsDidChangeNotification, object: nil, queue: .main) { [weak self] _ in
@@ -316,7 +323,21 @@ final class AppModel: ObservableObject {
 
     func startEngine() {
         engineRunning = engine.start()
+        if engineRunning {
+            tapRetry.reset()
+        } else {
+            tapRetry.recordFailure(at: ProcessInfo.processInfo.systemUptime)
+        }
         onStatusChange?()
+    }
+
+    /// Access is granted but the tap is not running: macOS refused it (early in a login session, say), and the
+    /// grant itself has not changed, so nothing else would try again. Waits longer after each failure.
+    private func retryEngineIfNeeded() {
+        guard permission.isTrusted, !engineRunning, tapRetry.isDue(at: ProcessInfo.processInfo.systemUptime) else { return }
+        Log.events.notice("Trying the event tap again after macOS refused it")
+        startEngine()
+        if engineRunning { Log.events.notice("The event tap started on a later attempt") }
     }
 
     func stopEngine() {
@@ -326,6 +347,7 @@ final class AppModel: ObservableObject {
         orientation.interrupt()
         cancelSlowPointer()
         engineRunning = false
+        tapRetry.reset()
         onStatusChange?()
     }
 

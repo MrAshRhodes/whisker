@@ -451,7 +451,7 @@ final class PointerController: ObservableObject {
                 store.settings = settings
                 store.saveNow()
             }
-            Log.pointer.notice("A pointer change for \(record.deviceID, privacy: .public) was never kept; the confirmed speed stands")
+            Log.pointer.notice("A pointer change for \(Log.deviceLabel(record.deviceID), privacy: .public) was never kept; the confirmed speed stands")
             let name = settings.devices[record.deviceID]?.name ?? ""
             notice = Notice(
                 deviceID: record.deviceID,
@@ -633,7 +633,7 @@ final class PointerController: ObservableObject {
     func revertPending() {
         guard let change = pending else { return }
         cancelPending()
-        Log.pointer.info("Pointer speed change not confirmed; reverting \(change.deviceID, privacy: .public)")
+        Log.pointer.info("Pointer speed change not confirmed; reverting \(Log.deviceLabel(change.deviceID), privacy: .public)")
         reapply()
         if refused(change.deviceID), connected().contains(where: { $0.id == change.deviceID && !$0.isExcluded }) {
             notify(.restoreFailed, on: change.deviceID)
@@ -699,7 +699,7 @@ final class PointerController: ObservableObject {
         setSelection(previous, on: deviceID)
         reapply()
         let refusal: PointerPresetRefusal = refused(deviceID) ? .restoreFailed : .hardwareRefused
-        Log.pointer.error("Pointer speed for \(deviceID, privacy: .public) was refused (\(String(describing: refusal), privacy: .public)); rolled back")
+        Log.pointer.error("Pointer speed for \(Log.deviceLabel(deviceID), privacy: .public) was refused (\(String(describing: refusal), privacy: .public)); rolled back")
         return refusal
     }
 
@@ -737,7 +737,7 @@ final class PointerController: ObservableObject {
     private func write(_ pointer: PointerSettings, to device: ConnectedDevice) -> Bool {
         guard let current = hardware.currentValues(of: device.id) else {
             unsupported.insert(device.id)
-            Log.pointer.notice("No pointer service found for \(device.id, privacy: .public)")
+            Log.pointer.notice("No pointer service found for \(Log.deviceLabel(device.id), privacy: .public)")
             return false
         }
         var recordedNow = false
@@ -751,11 +751,11 @@ final class PointerController: ObservableObject {
         let acceleration = PointerMath.ioFixed(PointerMath.acceleration(pointer.acceleration, linear: pointer.linear))
         if hardware.write(resolution: Int64(resolution), acceleration: Int64(acceleration), to: device.id) {
             clearFailures(for: device.id)
-            Log.pointer.info("Pointer for \(device.id, privacy: .public): speed \(pointer.speed), acceleration \(pointer.linear ? -1 : pointer.acceleration)")
+            Log.pointer.info("Pointer for \(Log.deviceLabel(device.id), privacy: .public): speed \(pointer.speed), acceleration \(pointer.linear ? -1 : pointer.acceleration)")
             return true
         }
         unsupported.insert(device.id)
-        Log.pointer.error("The system refused pointer settings for \(device.id, privacy: .public)")
+        Log.pointer.error("The system refused pointer settings for \(Log.deviceLabel(device.id), privacy: .public)")
         // A first write that was refused without changing anything leaves nothing to put back later.
         if recordedNow, hardware.currentValues(of: device.id) == current {
             originals[device.id] = nil
@@ -775,14 +775,14 @@ final class PointerController: ObservableObject {
             let resolution = original.resolution ?? Int64(PointerMath.ioFixed(PointerMath.standardResolution))
             guard hardware.write(resolution: resolution, acceleration: original.acceleration, to: deviceID) else {
                 restoreFailures.insert(deviceID)
-                Log.pointer.error("Couldn’t put the pointer back for \(deviceID, privacy: .public); keeping its original values on record")
+                Log.pointer.error("Couldn’t put the pointer back for \(Log.deviceLabel(deviceID), privacy: .public); keeping its original values on record")
                 return false
             }
         }
         originals[deviceID] = nil
         clearFailures(for: deviceID)
         onOriginalsChange?(originals)
-        Log.pointer.info("Restored pointer for \(deviceID, privacy: .public)")
+        Log.pointer.info("Restored pointer for \(Log.deviceLabel(deviceID), privacy: .public)")
         return true
     }
 

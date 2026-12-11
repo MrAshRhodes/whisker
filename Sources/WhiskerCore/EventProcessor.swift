@@ -360,6 +360,18 @@ public struct EventProcessor: Sendable {
         swaps.remove(unlessConnected: connected).map { (button: $0.button, action: Action.click(button: $0.target, modifiers: [])) }
     }
 
+    /// Lets go of the presses of mice that are no longer among `connected` that are held as a mapped action, for the
+    /// same reason as `releaseSwaps`: a click or a repeating key would otherwise stay down for good. A press the tap
+    /// could not attribute to one mouse is only let go once no mouse is left. Returns the actions to finish.
+    public mutating func releaseHeld(unlessConnected connected: Set<String>) -> [(button: Int, action: Action)] {
+        let gone = held.keys.filter { press in press.device.map { !connected.contains($0) } ?? connected.isEmpty }
+            .sorted { ($0.button, $0.device ?? "") < ($1.button, $1.device ?? "") }
+        return gone.compactMap { press in
+            guard let action = held.removeValue(forKey: press), action.followsTrigger else { return nil }
+            return (button: press.button, action: action)
+        }
+    }
+
     /// Ends an in-progress hold-to-scroll without waiting for its button (the app in front changed, the mouse
     /// went away…). The button is still down, so it stays swallowed and its movement stays plain pointer movement
     /// until it comes up.
