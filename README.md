@@ -46,7 +46,7 @@ Product site and user guide: <https://mrashrhodes.github.io/whisker/>
   swipe, after a distance in pixels you choose, and any vertical scrolling at the same time
   carries on. It needs a mouse Whisker can identify exactly, ignores coasting and trackpads, and
   is not yet verified on hardware.
-- **Tilt-wheel controls.** **Identify tilt-wheel controls…** in Buttons asks you to tilt left,
+- **Tilt-wheel controls.** **Identify Tilt-Wheel Controls…** in Buttons asks you to tilt left,
   tilt right and press the wheel, previews what macOS actually reported and saves only what you
   confirm. A numbered button stays an ordinary button mapping with a normal press and release.
   A horizontal scroll report stays Scroll Left or Scroll Right, which also matches any other
@@ -262,8 +262,8 @@ See the [user guide](https://mrashrhodes.github.io/whisker/guide.html) for each 
 ## Two-button chords
 
 Press two buttons of the same mouse together to run an action, for example the primary and
-secondary buttons for a middle click. Set chords up in the **Two-button Chords** section of
-**Settings › Buttons**: **Record Two-button Chord…** records the pair (recording never runs an
+secondary buttons for a middle click. Set chords up in the **Two-Button Chords** section of
+**Settings › Buttons**: **Record Two-Button Chord…** records the pair (recording never runs an
 action), and **Add Primary + Secondary → Middle Click** adds the preset. Each chord has a press
 window, 75 ms unless you change it, from 20 to 200 ms.
 
@@ -381,7 +381,7 @@ still applies.
 The factor is a temporary overlay: acceleration and saved settings are unchanged. Overlapping
 holds use the slowest factor, not their product; speed stays within the normal pointer bounds.
 **Settings › Pointer** shows the temporary speed and baseline, explains unavailable states and
-provides a keyboard-accessible **Cancel pointer slowdown** button. Release restores the latest
+provides a keyboard-accessible **Cancel Pointer Slowdown** button. Release restores the latest
 applicable baseline without asking you to confirm it again. After cancellation, let go before
 pressing again.
 

@@ -109,7 +109,7 @@ struct ButtonsPane: View {
                             }
                         }
                         .fixedSize()
-                        Button("Identify tilt-wheel controls…") { messages.text = nil; tilt.isPresented = true }
+                        Button("Identify Tilt-Wheel Controls…") { messages.text = nil; tilt.isPresented = true }
                         Spacer()
                     }
                 }
@@ -136,6 +136,7 @@ struct ButtonsPane: View {
                             Text("from \(store.settings.profile(id: item.sourceProfileID)?.name ?? item.sourceProfileID)")
                                 .font(.footnote).foregroundStyle(.tertiary)
                             Button("Override") { profile.wrappedValue.mappings.append(item.mapping) }
+                                .accessibilityLabel("Override \(MappingKey(item.mapping.trigger, item.mapping.modifiers).title)")
                         }
                     }
                 }
@@ -231,12 +232,14 @@ struct MappingRow: View {
                 .menuStyle(.borderlessButton)
                 .fixedSize()
                 .help("Modifier keys to hold with this trigger")
+                .accessibilityLabel("Modifier keys for \(MappingKey(mapping.trigger, mapping.modifiers).title)")
                 Spacer()
                 Button(role: .destructive, action: onDelete) {
                     Image(systemName: "trash")
                 }
                 .buttonStyle(.borderless)
                 .help("Remove this mapping")
+                .accessibilityLabel("Remove the \(MappingKey(mapping.trigger, mapping.modifiers).title) mapping")
             }
             if case .button = mapping.trigger {
                 Toggle("Gestures", isOn: Binding(
@@ -476,12 +479,15 @@ struct ActionEditor: View {
             }
             .pickerStyle(.segmented)
             HStack {
-                Text("Sensitivity")
+                Text("Sensitivity").accessibilityHidden(true)
                 Slider(value: Binding(
                     get: { config.sensitivity },
                     set: { var updated = config; updated.sensitivity = $0; action = .holdToScroll(updated) }
                 ), in: HoldScroll.sensitivityRange)
+                .accessibilityLabel("Hold to Scroll sensitivity")
+                .accessibilityValue(String(format: "%.1f times", config.sensitivity))
                 Text(String(format: "%.1f×", config.sensitivity)).monospacedDigit().foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             if config.axes == .automatic {
                 Text("Each hold picks vertical or horizontal from its first movement and keeps it until you let go; a diagonal counts as vertical. The threshold is provisional and not yet verified on hardware, including thumb and finger trackballs.")
@@ -517,20 +523,26 @@ struct ActionEditor: View {
             }
             .pickerStyle(.segmented)
             HStack {
-                Text("Dead zone")
+                Text("Dead zone").accessibilityHidden(true)
                 Slider(value: Binding(
                     get: { config.deadZone },
                     set: { var updated = config; updated.deadZone = $0; action = .autoScroll(updated) }
                 ), in: AutoScroll.deadZoneRange)
+                .accessibilityLabel("Auto-scroll dead zone")
+                .accessibilityValue(String(format: "%.0f points", config.deadZone))
                 Text(String(format: "%.0f pt", config.deadZone)).monospacedDigit().foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             HStack {
-                Text("Top speed")
+                Text("Top speed").accessibilityHidden(true)
                 Slider(value: Binding(
                     get: { config.maxSpeed },
                     set: { var updated = config; updated.maxSpeed = $0; action = .autoScroll(updated) }
                 ), in: AutoScroll.maxSpeedRange)
+                .accessibilityLabel("Auto-scroll top speed")
+                .accessibilityValue(String(format: "%.0f pixels a second", config.maxSpeed))
                 Text(String(format: "%.0f px/s", config.maxSpeed)).monospacedDigit().foregroundStyle(.secondary)
+                    .accessibilityHidden(true)
             }
             Text("Experimental. Press the button to anchor the pointer, then move it away from that spot: the further it goes, the faster the window under it scrolls, and inside the dead zone nothing moves. Press the button again, click, or scroll to stop; a change of app or profile, of connected mice, or going to sleep stops it too. There is no marker at the pointer, but the menu bar icon shows while it runs. The speeds are provisional, and TextEdit, nested scrolling in Safari, several displays, mixed pointing devices and which pane receives the scrolling have not yet been verified on hardware.")
                 .font(.footnote).foregroundStyle(.secondary)
@@ -608,6 +620,7 @@ struct ModifierToggles: View {
                 ))
                 .toggleStyle(.button)
                 .help(entry.title)
+                .accessibilityLabel(entry.title)
             }
         }
     }
@@ -696,10 +709,13 @@ struct SequenceEditor: View {
             }
             Button { move(index, by: -1) } label: { Image(systemName: "arrow.up") }
                 .disabled(index == 0).help("Move up")
+                .accessibilityLabel("Move shortcut \(index + 1) up")
             Button { move(index, by: 1) } label: { Image(systemName: "arrow.down") }
                 .disabled(index >= steps.count - 1).help("Move down")
+                .accessibilityLabel("Move shortcut \(index + 1) down")
             Button(role: .destructive) { remove(index) } label: { Image(systemName: "minus.circle") }
                 .disabled(steps.count <= limits.stepCount.lowerBound).help("Remove this shortcut")
+                .accessibilityLabel("Remove shortcut \(index + 1)")
         }
         .buttonStyle(.borderless)
     }

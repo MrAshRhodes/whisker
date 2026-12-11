@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Settings uses title-style capitalisation for every button and section heading, for example Identify Tilt-Wheel Controls…, Record Two-Button Chord…, Cancel Pointer Slowdown and Restore System Values. About says MIT Licence, and the Extra Button Discovery window describes what it does and doesn't watch in plain words ([#47]).
+- Application Bypass now says why an app chosen with Choose App to Bypass… can't be bypassed (it has no bundle identifier, or it is Whisker itself) instead of ignoring it, and Bypass Running App says when there are no other running apps ([#46]).
+
 ### Fixed
 
 - Keep mouse serial numbers out of the system log: devices are logged by vendor and product id only, with a note when a serial number was part of the id ([#52]).
@@ -14,6 +19,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Notice that Input Monitoring has been allowed as soon as you return to Whisker, instead of waiting for Allow Input Monitoring… to be pressed again ([#54]).
 - Try the event tap again, with growing pauses, when macOS refuses it although Accessibility is allowed, instead of staying switched off until Whisker is restarted ([#55]).
 - Let go of a click, or stop a repeating key, that a mapped button was holding when its mouse is unplugged or disconnects, and stop that lost press from preventing Click Lock and chords ([#56]).
+- VoiceOver names every slider in Settings and reads its value with its unit: Speed up quick spins, the smoothing duration, pointer acceleration, Hold to Scroll sensitivity, the Auto-scroll dead zone and top speed, and native wheel speed and acceleration ([#43]).
+- VoiceOver names icon-only buttons, such as removing a mapping, chord, shortcut sequence step or bypassed app and deleting an app profile, and repeated buttons such as Edit Buttons, Make Profile, Input Timing… and Override, after what they act on. It reads modifier key toggles as Command, Option, Control and Shift, and skips decorative app icons ([#44]).
+- Forgetting a mouse under Not Connected in Settings › Devices asks first, and says how many button mappings that switch to its speed presets are removed with it. The user guide now describes forgetting a mouse ([#45]).
+- The user guide lists Extra button discovery and Two-button chords in its contents, describes Cancel Sequence and Wheel settings couldn't be restored… in its menu bar table, and says that Record Button… adds a mapping straight away ([#49]).
+- The home page's example mapping heading no longer skips a heading level ([#50]).
 
 ## [0.2.0] - 2026-11-13
 
@@ -96,6 +106,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#31]: https://github.com/MrAshRhodes/whisker/issues/31
 [#32]: https://github.com/MrAshRhodes/whisker/issues/32
 [#36]: https://github.com/MrAshRhodes/whisker/issues/36
+[#43]: https://github.com/MrAshRhodes/whisker/issues/43
+[#44]: https://github.com/MrAshRhodes/whisker/issues/44
+[#45]: https://github.com/MrAshRhodes/whisker/issues/45
+[#46]: https://github.com/MrAshRhodes/whisker/issues/46
+[#47]: https://github.com/MrAshRhodes/whisker/issues/47
+[#49]: https://github.com/MrAshRhodes/whisker/issues/49
+[#50]: https://github.com/MrAshRhodes/whisker/issues/50
 [#52]: https://github.com/MrAshRhodes/whisker/issues/52
 [#53]: https://github.com/MrAshRhodes/whisker/issues/53
 [#54]: https://github.com/MrAshRhodes/whisker/issues/54

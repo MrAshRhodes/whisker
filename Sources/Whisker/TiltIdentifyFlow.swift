@@ -127,7 +127,7 @@ struct TiltIdentifySheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Identify tilt-wheel controls").font(.title3.bold())
+            Text("Identify Tilt-Wheel Controls").font(.title3.bold())
             Text("Whisker can only see what macOS reports. A tilt may arrive as a numbered button or as horizontal scrolling, and Whisker doesn't assume which. Nothing is saved until you confirm it.")
                 .font(.callout).foregroundStyle(.secondary)
             Text("Not yet verified on hardware: no tilt-wheel mouse has been tested with this flow.")
@@ -160,9 +160,11 @@ struct TiltIdentifySheet: View {
                 if flow.current == step {
                     ProgressView().controlSize(.small)
                     Button("Stop") { flow.cancel() }
+                        .accessibilityLabel("Stop listening: \(step.prompt)")
                 } else {
                     Button(result == nil ? "Record" : "Try Again") { flow.record(step, model: model) }
                         .disabled(flow.current != nil)
+                        .accessibilityLabel("\(result == nil ? "Record" : "Try again"): \(step.prompt)")
                 }
             }
             if flow.current == step {

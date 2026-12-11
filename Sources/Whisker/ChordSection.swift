@@ -105,7 +105,7 @@ struct ChordSection: View {
                     Spacer()
                     Button("Cancel") { recorder.stop() }
                 } else {
-                    Button("Record Two-button Chord…") {
+                    Button("Record Two-Button Chord…") {
                         messages.text = nil
                         recorder.start(model: model) { first, second, modifiers in
                             add(ButtonChord(first: first, second: second, modifiers: modifiers,
@@ -126,7 +126,7 @@ struct ChordSection: View {
                 Text(message).font(.footnote).foregroundStyle(.orange)
             }
         } header: {
-            Text("Two-button Chords")
+            Text("Two-Button Chords")
         } footer: {
             Text("Press two buttons of the same mouse together to run an action. While a chord is set, a single press of either of its buttons on a mouse that can form chords waits up to the chord’s press window (75 ms unless changed, 20–200 ms) for the other one, then goes through as usual. Other buttons, other mice and moving the mouse while a button is down are never held back. Not yet verified on hardware.")
                 .font(.footnote).foregroundStyle(.secondary)
@@ -204,6 +204,7 @@ struct ChordRow: View {
                 }
                 .buttonStyle(.borderless)
                 .help("Remove this chord")
+                .accessibilityLabel("Remove the \(title) chord")
             }
             HStack {
                 buttonPicker("First", \.first)
