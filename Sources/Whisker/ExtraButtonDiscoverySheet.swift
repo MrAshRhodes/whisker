@@ -13,10 +13,10 @@ struct ExtraButtonDiscoverySheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text("Extra Button Discovery").font(.title2.bold())
             Text(deviceName).font(.headline)
-            Text("Diagnostic only, not button remapping. Native actions still happen. No vendor adapter, model, firmware or transport has been verified on hardware.")
+            Text("Diagnostic only: it shows what this mouse describes to macOS and doesn't remap anything. Its buttons keep doing what they normally do. No mouse model, firmware or connection has been verified on hardware.")
                 .foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Toggle("Enable discovery for this mouse", isOn: $settings.extraButtons.discoveryEnabled)
-            Text("Needs Input Monitoring even with one mouse. Only selected mouse Button/Consumer elements can be observed; keyboard interfaces remain metadata-only. Nothing is written to the device or saved from this session.")
+            Text("Needs Input Monitoring, even with one mouse. Only the mouse's own button and media-key controls can be watched; keyboard parts of the same device are listed but never opened. Nothing is written to the device or saved from this session.")
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             Text(discovery.message).fixedSize(horizontal: false, vertical: true)
             HStack {
@@ -54,7 +54,7 @@ struct ExtraButtonDiscoverySheet: View {
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Text("Primary-button values, keyboard/keypad streams, non-binary or ambiguous controls are never observed. Stage 2 vendor remapping is unavailable.")
+            Text("The primary button, keyboard keys, and controls that aren't simply on or off, or can't be told apart, are never watched. Remapping these controls isn't available yet.")
                 .font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
             HStack { Spacer(); Button("Done", action: onClose).keyboardShortcut(.cancelAction) }
         }

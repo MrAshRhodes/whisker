@@ -101,7 +101,7 @@
         li.append(key, act);
         list.append(li);
       }
-      const title = document.createElement("h3");
+      const title = document.createElement("h2");
       title.textContent = parts[part].name;
       const tag = document.createElement("span");
       tag.className = "label";

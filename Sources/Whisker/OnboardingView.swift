@@ -28,6 +28,7 @@ private struct OnboardingContent: View {
                 Image(nsImage: NSApp.applicationIconImage)
                     .resizable()
                     .frame(width: 64, height: 64)
+                    .accessibilityHidden(true)
                 VStack(alignment: .leading, spacing: 4) {
                     Text("Welcome to \(WhiskerInfo.name)").font(.title2.bold())
                     Text("Give every mouse button a job, fix scrolling, and set pointer speed per mouse.")

@@ -299,6 +299,7 @@ struct ScrollingPane: View {
                             Slider(value: scroll.acceleration, in: ScrollMath.accelerationRange) {
                                 EmptyView()
                             } minimumValueLabel: { Text("Off") } maximumValueLabel: { Text("Most") }
+                            .accessibilityLabel("Speed up quick spins")
                         }
                     } else {
                         Text("macOS decides how far the wheel scrolls (System Settings › Mouse).")
@@ -331,7 +332,7 @@ struct ScrollingPane: View {
     // MARK: Smooth scrolling
 
     @ViewBuilder private func smoothSection(_ scroll: Binding<ScrollSettings>) -> some View {
-        Section("Smooth notched scrolling") {
+        Section("Smooth Notched Scrolling") {
             Toggle("Smooth notched scrolling", isOn: scroll.smoothScrolling)
             if scroll.wrappedValue.smoothScrolling {
                 LabeledContent("Duration") {
@@ -341,6 +342,8 @@ struct ScrollingPane: View {
                     ), in: Double(ScrollMath.smoothDurationRange.lowerBound)...Double(ScrollMath.smoothDurationRange.upperBound), step: 10) {
                         EmptyView()
                     } minimumValueLabel: { Text("Short") } maximumValueLabel: { Text("Long") }
+                    .accessibilityLabel("Smoothing duration")
+                    .accessibilityValue("\(scroll.wrappedValue.smoothDuration) milliseconds")
                 }
                 Text("\(scroll.wrappedValue.smoothDuration) ms. Reduce Motion in System Settings switches smoothing off.")
                     .font(.footnote).foregroundStyle(.secondary)
@@ -379,7 +382,7 @@ struct ScrollingPane: View {
 
     @ViewBuilder private func speedSection(_ scroll: Binding<ScrollSettings>) -> some View {
         let scaling = scroll.wrappedValue.modifierScaling
-        Section("Speed while holding keys") {
+        Section("Speed While Holding Keys") {
             Toggle("Scroll faster or slower while holding keys", isOn: Binding(
                 get: { scroll.wrappedValue.modifierScaling != nil },
                 set: { scroll.wrappedValue.modifierScaling = $0 ? Self.startingScaling(avoiding: scroll.wrappedValue.horizontalModifier) : nil }
@@ -702,7 +705,7 @@ struct PointerDeviceControls: View {
             LabeledContent("Temporary slowdown") {
                 Text("\(PointerMath.speedLabel(SlowPointer.applying(factor, to: baseline).speed)) (baseline \(PointerMath.speedLabel(baseline.speed)))")
             }
-            Button("Cancel pointer slowdown") { model.cancelSlowPointer() }
+            Button("Cancel Pointer Slowdown") { model.cancelSlowPointer() }
                 .accessibilityHint("Restores the latest baseline. Let go of the held button before starting again.")
         } else if let reason = pointer.slowPointerUnavailable(on: device.id) {
             Text("Slow pointer while held is unavailable: \(reason)")
@@ -746,6 +749,8 @@ struct PointerDeviceControls: View {
                     ), in: PointerMath.accelerationRange) {
                         EmptyView()
                     } minimumValueLabel: { Text("Less") } maximumValueLabel: { Text("More") }
+                    .accessibilityLabel("Pointer acceleration")
+                    .accessibilityValue(current.acceleration.formatted(.number.precision(.fractionLength(0...2))))
                 }
                 .disabled(waiting)
             }
@@ -898,10 +903,12 @@ struct ApplicationsPane: View {
                             model.selectedProfileID = profile.id
                             model.selectedPane = .buttons
                         }
+                        .accessibilityLabel("Edit buttons for \(profile.name)")
                         Button("Edit Scrolling") {
                             model.selectedProfileID = profile.id
                             model.selectedPane = .scrolling
                         }
+                        .accessibilityLabel("Edit scrolling for \(profile.name)")
                         Button(role: .destructive) {
                             confirmDelete(profile)
                         } label: {
@@ -909,6 +916,7 @@ struct ApplicationsPane: View {
                         }
                         .buttonStyle(.borderless)
                         .help("Delete this profile")
+                        .accessibilityLabel("Delete the \(profile.name) profile")
                     }
                 }
                 NewAppProfileMenu(store: store, opensButtons: true)
@@ -935,6 +943,7 @@ struct ApplicationsPane: View {
                         }
                         .buttonStyle(.borderless)
                         .help("Stop bypassing this app")
+                        .accessibilityLabel("Stop bypassing \(model.appName(forBundleID: id))")
                     }
                 }
                 HStack {
@@ -943,6 +952,9 @@ struct ApplicationsPane: View {
                             Button(app.localizedName ?? app.bundleIdentifier ?? "App") {
                                 if let id = app.bundleIdentifier { model.setBypass(id, true) }
                             }
+                        }
+                        if bypassCandidates.isEmpty {
+                            Text("No other running apps")
                         }
                     }
                     .fixedSize()
@@ -990,10 +1002,23 @@ struct ApplicationsPane: View {
         let panel = NSOpenPanel()
         panel.allowedContentTypes = [.application]
         panel.directoryURL = URL(fileURLWithPath: "/Applications")
-        guard panel.runModal() == .OK, let url = panel.url, let id = Bundle(url: url)?.bundleIdentifier,
-              id != Bundle.main.bundleIdentifier
-        else { return }
+        guard panel.runModal() == .OK, let url = panel.url else { return }
+        guard let id = Bundle(url: url)?.bundleIdentifier else {
+            Self.explain("This app can’t be bypassed", "The selected app has no bundle identifier, so Whisker can’t tell when it is in front.")
+            return
+        }
+        guard id != Bundle.main.bundleIdentifier else {
+            Self.explain("Whisker can’t bypass itself", "To stop Whisker changing your mouse, turn off Enabled in the menu bar menu, or Enable Whisker in General.")
+            return
+        }
         model.setBypass(id, true)
+    }
+
+    private static func explain(_ message: String, _ details: String) {
+        let alert = NSAlert()
+        alert.messageText = message
+        alert.informativeText = details
+        alert.runModal()
     }
 
     private func subtitle(_ profile: Profile) -> String {
@@ -1027,6 +1052,7 @@ struct AppIcon: View {
             return NSImage(systemSymbolName: "app", accessibilityDescription: nil) ?? NSImage()
         }()
         Image(nsImage: image).resizable().frame(width: 24, height: 24)
+            .accessibilityHidden(true)
     }
 }
 
@@ -1072,7 +1098,7 @@ struct DevicesPane: View {
                         deviceRow(
                             devices.rememberedDetails(id: entry.id, name: entry.settings.name),
                             name: entry.settings.name.isEmpty ? entry.id : entry.settings.name,
-                            forget: { store.settings.forgetDevice(id: entry.id) }
+                            forget: { confirmForget(id: entry.id, name: entry.settings.name.isEmpty ? entry.id : entry.settings.name) }
                         )
                     }
                 }
@@ -1126,7 +1152,8 @@ struct DevicesPane: View {
                     }
                 }
                 Spacer()
-                Button(store.settings.deviceProfile(deviceID: id) == nil ? "Make Profile" : "Edit Buttons") {
+                let hasProfile = store.settings.deviceProfile(deviceID: id) != nil
+                Button(hasProfile ? "Edit Buttons" : "Make Profile") {
                     if let existing = store.settings.deviceProfile(deviceID: id) {
                         model.selectedProfileID = existing.id
                     } else {
@@ -1136,9 +1163,11 @@ struct DevicesPane: View {
                     }
                     model.selectedPane = .buttons
                 }
+                .accessibilityLabel(hasProfile ? "Edit buttons for \(details.name)" : "Make a profile for \(details.name)")
                 if let onTiming {
                     Button("Input Timing…", action: onTiming)
                         .help("Counts how often this mouse's reports reach Whisker over a short sample. A diagnostic, not a speed test.")
+                        .accessibilityLabel("Input timing for \(details.name)")
                 }
                 if let forget {
                     Button(action: forget) { Image(systemName: "trash") }
@@ -1150,7 +1179,8 @@ struct DevicesPane: View {
             if binding.wrappedValue.enabled {
                 if let onDiscovery {
                     Button("Extra Button Discovery…", action: onDiscovery)
-                        .help("Opt-in read-only metadata and filtered value diagnostics. No vendor remapping.")
+                        .help("Lists the extra controls this mouse describes to macOS. A diagnostic only: it doesn't remap them.")
+                        .accessibilityLabel("Extra button discovery for \(details.name)")
                 }
                 Toggle("Reverse vertical scrolling", isOn: binding.wheel.invertVertical)
                 Toggle("Reverse horizontal scrolling", isOn: binding.wheel.invertHorizontal)
@@ -1159,6 +1189,32 @@ struct DevicesPane: View {
             }
             DeviceDetailsDisclosure(details: details, onOpen: onOpen)
         }
+    }
+
+    /// Forgetting removes everything saved for the mouse, and the mappings that switch to its speed presets, so it
+    /// asks first. The mouse's own profile is kept.
+    private func confirmForget(id: String, name: String) {
+        let presetMappings = store.settings.profiles.reduce(0) { count, profile in
+            count + profile.mappings.filter { mapping in
+                if case .pointerPreset(let target, _) = mapping.action { return target == id }
+                return false
+            }.count
+        }
+        let alert = NSAlert()
+        alert.messageText = "Forget “\(name)”?"
+        var details = "Everything Whisker saved for this mouse is removed, including its pointer speed, speed presets, orientation and scrolling settings."
+        if store.settings.deviceProfile(deviceID: id) != nil { details += " Its profile is kept." }
+        if presetMappings == 1 {
+            details += " A button mapping that switches to one of its speed presets is removed too."
+        } else if presetMappings > 1 {
+            details += " \(presetMappings) button mappings that switch to its speed presets are removed too."
+        }
+        alert.informativeText = details
+        alert.addButton(withTitle: "Forget")
+        alert.addButton(withTitle: "Cancel")
+        alert.buttons.first?.hasDestructiveAction = true
+        guard alert.runModal() == .alertFirstButtonReturn else { return }
+        store.settings.forgetDevice(id: id)
     }
 }
 
@@ -1266,6 +1322,7 @@ struct AboutPane: View {
     var body: some View {
         VStack(spacing: 12) {
             Image(nsImage: NSApp.applicationIconImage).resizable().frame(width: 96, height: 96)
+                .accessibilityHidden(true)
             Text(WhiskerInfo.name).font(.title)
             Text("Version \(AppInfo.version)").foregroundStyle(.secondary)
             Text("Make every button and wheel on your mouse do what you want, per app.")
@@ -1274,7 +1331,7 @@ struct AboutPane: View {
                 Link("Website", destination: WhiskerInfo.siteURL)
                 Link("Source Code", destination: WhiskerInfo.repositoryURL)
             }
-            Text("Free and open source under the MIT License.").font(.footnote).foregroundStyle(.secondary)
+            Text("Free and open source under the MIT Licence.").font(.footnote).foregroundStyle(.secondary)
         }
         .padding(32)
         .frame(maxWidth: .infinity, maxHeight: .infinity)

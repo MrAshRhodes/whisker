@@ -18,7 +18,7 @@ struct NativeWheelSection: View {
                 Text("No mouse is connected.").foregroundStyle(.secondary)
             }
         } header: {
-            Text("Native wheel settings")
+            Text("Native Wheel Settings")
         }
         ForEach(mice) { device in
             deviceSection(device)
@@ -58,7 +58,7 @@ struct NativeWheelSection: View {
                     .foregroundStyle(.orange)
             }
             HStack {
-                Button("Restore system values") {
+                Button("Restore System Values") {
                     native.wrappedValue?.enabled = false
                     wheel.restoreLeftovers(connected: devices.devices)
                 }
@@ -84,7 +84,10 @@ struct NativeWheelSection: View {
             if let current = value.wrappedValue {
                 HStack {
                     Slider(value: Binding(get: { current }, set: { value.wrappedValue = $0 }), in: range)
+                        .accessibilityLabel("Native wheel \(title.lowercased())")
+                        .accessibilityValue(format(current))
                     Text(format(current)).monospacedDigit().frame(width: 50, alignment: .trailing)
+                        .accessibilityHidden(true)
                 }
             }
             Text(Self.describe(status)).font(.footnote).foregroundStyle(Self.isProblem(status) ? .orange : .secondary)
