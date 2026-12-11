@@ -79,7 +79,7 @@ final class OrientationController: ObservableObject {
         case .previewing(let next):
             startRevertTimer()
             publish(next)
-            Log.pointer.info("Previewing a \(next.proposed, privacy: .public)° orientation for \(deviceID, privacy: .public)")
+            Log.pointer.info("Previewing a \(next.proposed, privacy: .public)° orientation for \(Log.deviceLabel(deviceID), privacy: .public)")
         case .commit(let angle):
             stopRevertTimer()
             save(angle, on: deviceID, name: name)
@@ -100,9 +100,9 @@ final class OrientationController: ObservableObject {
         if let kept = trial.confirm(now: now()) {
             // Saved before the preview is dropped, so the angle never lapses in between.
             save(kept.degrees, on: kept.deviceID, name: name ?? store.settings.devices[kept.deviceID]?.name ?? "")
-            Log.pointer.info("Orientation kept for \(kept.deviceID, privacy: .public)")
+            Log.pointer.info("Orientation kept for \(Log.deviceLabel(kept.deviceID), privacy: .public)")
         } else if let deviceID {
-            Log.pointer.info("Orientation preview ran out before it was kept; reverting \(deviceID, privacy: .public)")
+            Log.pointer.info("Orientation preview ran out before it was kept; reverting \(Log.deviceLabel(deviceID), privacy: .public)")
         }
         publish(nil)
         if case .result = calibration { calibration = .idle }
@@ -112,7 +112,7 @@ final class OrientationController: ObservableObject {
     func revert() {
         stopRevertTimer()
         guard let dropped = trial.cancel() else { return }
-        Log.pointer.info("Orientation preview not kept; reverting \(dropped.deviceID, privacy: .public)")
+        Log.pointer.info("Orientation preview not kept; reverting \(Log.deviceLabel(dropped.deviceID), privacy: .public)")
         publish(nil)
     }
 

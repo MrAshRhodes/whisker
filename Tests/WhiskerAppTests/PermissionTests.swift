@@ -24,4 +24,19 @@ struct PermissionTests {
         #expect(changes == [false, true])
         #expect(permission.isTrusted)
     }
+
+    @Test func everyPollChecksTheGrantFirstAndThenRunsWhatIsRetried() {
+        let fake = FakeTrust()
+        let permission = AccessibilityPermission(check: { fake.trusted })
+        var events: [String] = []
+        permission.onChange = { events.append("changed \($0)") }
+        permission.onPoll = { events.append("poll") }
+
+        permission.poll()
+        fake.trusted = false
+        permission.poll()
+        permission.poll()
+
+        #expect(events == ["poll", "changed false", "poll", "poll"])
+    }
 }

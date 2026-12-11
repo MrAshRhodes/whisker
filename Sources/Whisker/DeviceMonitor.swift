@@ -157,11 +157,20 @@ final class DeviceMonitor: ObservableObject, @unchecked Sendable {
         openIfAllowed()
     }
 
+    /// Looks at Input Monitoring again without asking for it. Whoever answered the system prompt, or switched it on
+    /// in System Settings, is in another app at the time, so nothing else tells Whisker. Does nothing once it is
+    /// listening or before `start()`.
+    func recheckIdentification() {
+        guard manager != nil, !opened else { return }
+        openIfAllowed()
+    }
+
     private func openIfAllowed() {
         guard let manager else { return }
         let granted = IOHIDCheckAccess(kIOHIDRequestTypeListenEvent) == kIOHIDAccessTypeGranted
         guard !opened, granted else {
-            identification = IdentificationStatus(accessGranted: granted, listening: opened)
+            let status = IdentificationStatus(accessGranted: granted, listening: opened)
+            if identification != status { identification = status }
             return
         }
         let context = Unmanaged.passUnretained(self).toOpaque()
@@ -172,8 +181,12 @@ final class DeviceMonitor: ObservableObject, @unchecked Sendable {
         }, context)
         let result = IOHIDManagerOpen(manager, IOOptionBits(kIOHIDOptionsTypeNone))
         opened = result == kIOReturnSuccess
-        identification = IdentificationStatus(accessGranted: true, listening: opened)
-        Log.devices.info("Device identification \(self.opened ? "on" : "unavailable", privacy: .public)")
+        let status = IdentificationStatus(accessGranted: true, listening: opened)
+        // A retry that fails the same way again has nothing new to say.
+        if identification != status {
+            identification = status
+            Log.devices.info("Device identification \(self.opened ? "on" : "unavailable", privacy: .public)")
+        }
         // macOS may only describe a device's controls once the manager has opened it.
         if opened { refreshControls() }
         publishBatteries()
@@ -282,10 +295,10 @@ final class DeviceMonitor: ObservableObject, @unchecked Sendable {
         }
         let before = Set(devices.map(\.id)), after = Set(listed.map(\.id))
         for device in listed where !before.contains(device.id) {
-            Log.devices.info("Connected \(device.name, privacy: .public) [\(device.id, privacy: .public)]\(device.isExcluded ? " (left alone)" : "", privacy: .public)")
+            Log.devices.info("Connected \(device.name, privacy: .public) [\(Log.deviceLabel(device.id), privacy: .public)]\(device.isExcluded ? " (left alone)" : "", privacy: .public)")
         }
         for id in before.subtracting(after) {
-            Log.devices.info("Disconnected [\(id, privacy: .public)]")
+            Log.devices.info("Disconnected [\(Log.deviceLabel(id), privacy: .public)]")
         }
         devices = listed
         syncBatteries(listed)
