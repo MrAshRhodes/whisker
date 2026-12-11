@@ -848,6 +848,15 @@ struct SettingsTests {
         #expect(repaired.defaultProfile.mappings.map(\.trigger) == [.button(3)])
     }
 
+    @Test func presetNamesWithSpacesAroundThemAreReported() {
+        var settings = WhiskerSettings()
+        settings.devices["046d:c52b"] = DeviceSettings(pointer: PointerSettings(), pointerPresets: [PointerPreset(id: "a", name: " Fast ", speed: 2)])
+        let (repaired, issues) = settings.repairedWithIssues()
+        #expect(issues.map(\.path) == ["devices[046d:c52b].pointerPresets[0].name"])
+        #expect(repaired.devices["046d:c52b"]?.pointerPresets.first?.name == "Fast")
+        #expect(repaired.validate().isEmpty)
+    }
+
     @Test func importsWithBrokenPresetsAreRejectedAndRepairedOnLoad() throws {
         let json = """
         {"schemaVersion":2,"devices":{"046d:c52b":{"pointer":{"speed":2},"activePointerPresetID":"a",
@@ -939,6 +948,40 @@ struct SettingsTests {
         #expect(DeviceIdentity(id: "46d:c52b") == nil)
         #expect(DeviceIdentity(id: "zzzz:c52b") == nil)
         #expect(DeviceIdentity(id: "046d:c52b:") == nil)
+        // Signs aren't hex digits: "-46d" would otherwise name another mouse, fb93.
+        #expect(DeviceIdentity(id: "+46d:c52b") == nil)
+        #expect(DeviceIdentity(id: "-46d:c52b") == nil)
+        #expect(DeviceIdentity(id: "046d:-52b") == nil)
+        #expect(DeviceIdentity(id: "046D:C52B")?.id == "046d:c52b")
+    }
+
+    @Test func deviceIdentifiersAreRespeltTheWayConnectedMiceAreNamed() throws {
+        let json = """
+        {"schemaVersion":2,"devices":{
+          "046D:C52B":{"name":"MX","pointer":{"speed":2},"futureDevice":"kept",
+            "pointerPresets":[{"id":"fast","name":"Fast","speed":2}]},
+          "1234:ABCD":{"name":"Upper"},"1234:abcd":{"name":"Lower"},
+          "abcd:ef01: SN ":{"name":"Serial"}},
+         "profiles":[{"id":"default","mappings":[{"trigger":{"type":"button","button":3},
+           "action":{"kind":"pointerPreset","device":"046D:C52B","preset":"fast"}}]},
+          {"id":"mx","match":{"devices":["046D:C52B","046d:c52b","*"],"apps":["*"]},"mappings":[]}]}
+        """
+        #expect(throws: SettingsCodec.Failure.self) { try SettingsCodec.decodeValidated(Data(json.utf8)) }
+        let (settings, issues) = try SettingsCodec.decodeRepairing(Data(json.utf8))
+        #expect(issues.map(\.path) == [
+            "devices[046D:C52B]", "devices[1234:ABCD]", "devices[abcd:ef01: SN ]",
+            "profiles[0].mappings[0].action.device", "profiles[1].match.devices[0]",
+        ])
+        let mx = DeviceIdentity(vendorID: 0x046D, productID: 0xC52B).id
+        #expect(Set(settings.devices.keys) == [mx, "1234:abcd", "abcd:ef01:SN"])
+        #expect(settings.activePointer(for: mx)?.speed == 2)
+        #expect(settings.devices["1234:abcd"]?.name == "Lower")
+        #expect(settings.profile(id: "mx")?.match.devices == [mx, ProfileMatch.any])
+        #expect(settings.matchingProfile(device: mx, app: "com.example.app").id == "mx")
+        #expect(settings.defaultProfile.mappings.map(\.action) == [.pointerPreset(deviceID: mx, presetID: "fast")])
+        #expect(settings.validate().isEmpty)
+        let saved = try JSONDecoder().decode(JSONValue.self, from: SettingsCodec.encode(settings))
+        #expect(saved["devices"]?[mx]?["futureDevice"] == .string("kept"))
     }
 
     @Test func trackpadsAndTouchMiceAreExcluded() {
