@@ -243,8 +243,9 @@ still succeeds but installed copies see no new feed. The tag workflow runs
 
 Never change the ZIP or the feed after they are signed. Sparkle also offers an update only when
 its `CFBundleVersion` is higher than the installed copy's, and the release workflow's run number is
-that build number. The workflow therefore compares the number with the latest release's and stops
-when it is not higher. If the workflow is renamed or recreated, its run numbers restart; do not
+that build number. Before building, the workflow reads the previous stable ZIP's `Info.plist` and
+stops if the build number does not increase or the configured public key differs from the one
+installed copies trust. If the workflow is renamed or recreated, its run numbers restart; do not
 bypass the guard. Change the build-number source (for example with a documented offset) so the
 numbers keep increasing, and test it before tagging.
 

@@ -169,8 +169,8 @@ workflow stops rather than publish an un-notarized build.
 3. The release workflow checks that `CHANGELOG.md` at the tag has a section for the version and
    stops before building if not. To recover, fix the changelog and cut a new version: pushed tags
    are never moved or deleted.
-   It also checks the Sparkle public key and requires a build number higher than the previous
-   release's, so installed copies are offered the update.
+   It also requires the same Sparkle public key as the previous stable app and a higher build
+   number, so installed copies can verify and are offered the update.
 4. It builds a universal app, signs it with Apple Developer ID and the hardened runtime,
    notarizes and staples the app and DMG, and verifies the app extracted from the ZIP. Missing
    credentials or a failed notarization stop the release; there is no unsigned fallback.
@@ -179,7 +179,9 @@ workflow stops rather than publish an un-notarized build.
    `.github/release-notes-header.md` as notes, and attaches the ZIP, DMG, their `.sha256` files
    and, for stable releases, `appcast.xml`. It then runs the Pages workflow, which copies that
    `appcast.xml` to <https://mrashrhodes.github.io/whisker/appcast.xml>, the feed installed copies
-   read.
+   read. If Pages dispatch or deployment fails after the stable release is published, rerun
+   the Pages workflow on `main`. Rerunning the stable release workflow also dispatches Pages
+   without rebuilding or replacing published assets.
 6. If `TAP_GITHUB_TOKEN` is set in the release environment, the workflow updates the cask in
    `MrAshRhodes/homebrew-tap`. Otherwise run
    `Scripts/update_tap.sh --version X.Y.Z --from-release` once the release is published.
