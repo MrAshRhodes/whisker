@@ -126,6 +126,18 @@ public enum SettingsCodec {
         return SettingsJSONShape.settings.pruning(fields, against: known)
     }
 
+    /// Preserved fields with the devices in `renamed` (old key to new key) moved to their new keys, so a device
+    /// whose key validation respells keeps what this version doesn't understand.
+    static func movingDeviceFields(_ fields: SettingsUnknownFields?, renamed: [String: String]) -> SettingsUnknownFields? {
+        guard !renamed.isEmpty, case .object(let values, var children, let tag)? = fields,
+              case .object(let deviceValues, var devices, let deviceTag)? = children["devices"] else { return fields }
+        for (old, new) in renamed {
+            if let moved = devices.removeValue(forKey: old) { devices[new] = moved }
+        }
+        children["devices"] = .object(values: deviceValues, children: devices, tag: deviceTag)
+        return .object(values: values, children: children, tag: tag)
+    }
+
     private static func knownJSON(of settings: WhiskerSettings) -> JSONValue? {
         guard let data = try? JSONEncoder().encode(settings) else { return nil }
         return try? JSONDecoder().decode(JSONValue.self, from: data)

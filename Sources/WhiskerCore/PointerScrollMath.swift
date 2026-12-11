@@ -151,6 +151,26 @@ struct ScrollScaler: Sendable {
         return scaled
     }
 
+    /// `sample` scaled without rounding to whole units, for smoothing, which holds the part of a pixel itself.
+    /// Uses the same factor, axes and limits as `scale`, and keeps no leftovers.
+    static func exactly(_ sample: ScrollSample, by scaling: ModifierScaling) -> ScrollSample {
+        let factor = ScrollMath.multiplierRange.clamp(scaling.multiplier)
+        var scaled = sample
+        if scaling.axes.includesVertical { scaled.vertical = exactly(sample.vertical, by: factor) }
+        if scaling.axes.includesHorizontal { scaled.horizontal = exactly(sample.horizontal, by: factor) }
+        return scaled
+    }
+
+    private static func exactly(_ axis: ScrollAxis, by factor: Double) -> ScrollAxis {
+        let maxLines = Double(ScrollMath.maxScaledLines)
+        func bounded(_ value: Double, _ limit: Double) -> Double { value.isFinite ? min(max(value, -limit), limit) : 0 }
+        return ScrollAxis(
+            lines: Int(bounded(Double(axis.lines) * factor, maxLines).rounded(.towardZero)),
+            fixed: bounded(axis.fixed * factor, maxLines),
+            points: bounded(axis.pixels * factor, maxLines * ScrollMath.pointsPerLine)
+        )
+    }
+
     private static func scaled(_ axis: ScrollAxis, by factor: Double, leftover: inout Leftover) -> ScrollAxis {
         let maxLines = Double(ScrollMath.maxScaledLines)
         let maxPoints = maxLines * ScrollMath.pointsPerLine

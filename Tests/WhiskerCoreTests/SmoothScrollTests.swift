@@ -53,6 +53,27 @@ struct SmoothScrollTests {
         #expect(abs(pending) < 1)
     }
 
+    @Test func stretchesFinishingBackToBackKeepEachOthersSubPixelParts() {
+        var planner = SmoothScrollPlanner()
+        _ = planner.enqueue(vertical: 10.5, horizontal: 0, context: Self.context, duration: 0.12, now: 0)
+        // A reversal queues behind the stretch under way, so both finish with part of a pixel left.
+        _ = planner.enqueue(vertical: -20.3, horizontal: 0, context: Self.context, duration: 0.12, now: 0.01)
+        let delivered = total(drain(&planner, from: 0)).0
+        #expect(delivered == -10)
+        #expect(abs(planner.pending.vertical - 0.2) < 1e-9)
+        #expect(planner.discarded.isEmpty)
+
+        // Part of a pixel held for another context is never delivered to this one; it counts as thrown away.
+        var other = Self.context
+        other.flags = ModifierSet.shift.eventFlags
+        var mixed = SmoothScrollPlanner()
+        _ = mixed.enqueue(vertical: 10.5, horizontal: 0, context: Self.context, duration: 0.12, now: 0)
+        _ = mixed.enqueue(vertical: 10.25, horizontal: 0, context: other, duration: 0.12, now: 0.01)
+        #expect(total(drain(&mixed, from: 0)).0 == 20)
+        #expect(mixed.pending.vertical == 0.25)
+        #expect(mixed.discarded.vertical == 0.5)
+    }
+
     @Test func subPixelDistanceWaitsForTheNextMovement() {
         var planner = SmoothScrollPlanner()
         _ = planner.enqueue(vertical: 0.4, horizontal: 0, context: Self.context, duration: 0.1, now: 0)
@@ -270,6 +291,29 @@ struct SmoothScrollTests {
 
         let scaled = try #require(request(processor.process(event(ScrollSample(vertical: .lines(-1)), modifiers: .option), settings: settings)))
         #expect(scaled.sample == ScrollSample(vertical: .lines(8)) && scaled.removing == .option)
+    }
+
+    @Test(arguments: [ScrollAxis(lines: 1, fixed: 0.1, points: 1), ScrollAxis(lines: 1, fixed: 0, points: 1)])
+    func scaledNotchesAreSmoothedWithoutCountingAPixelTwice(notch: ScrollAxis) {
+        let scaling = ModifierScaling(modifiers: .option, multiplier: 0.25)
+        let smoothed = compiled(ScrollSettings(modifierScaling: scaling, smoothScrolling: true))
+        let plain = compiled(ScrollSettings(modifierScaling: scaling))
+        var smoothing = EventProcessor(), notSmoothing = EventProcessor()
+        var spread = 0.0
+        for _ in 0..<4 {
+            let input = event(ScrollSample(vertical: notch), modifiers: .option)
+            let plan = smoothing.process(input, settings: smoothed)
+            let withSmoothingOff = notSmoothing.process(input, settings: plain)
+            if let request = request(plan) {
+                spread += request.sample.vertical.pixels
+                // Refused or with Reduce Motion on, the notch goes out as it would with smoothing off.
+                #expect(request.unsmoothed == withSmoothingOff)
+            } else {
+                #expect(plan == withSmoothingOff)
+            }
+        }
+        // Four one-pixel notches at a quarter of the speed are one pixel.
+        #expect(abs(spread - 1) < 1e-9)
     }
 
     @Test func nativeModeInterpolatesTheDistanceWithoutSoftwareAcceleration() throws {

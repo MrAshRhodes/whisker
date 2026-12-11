@@ -127,8 +127,9 @@ public struct SmoothScrollPlanner: Sendable {
         return (vertical, horizontal)
     }
 
-    /// Whether `enqueue` took the distance. A refusal leaves the planner untouched, so the caller passes the
-    /// event through as if smoothing were off.
+    /// Whether `enqueue` took the distance. A refusal adds none of it, so the caller passes the event through as
+    /// if smoothing were off. Distance still waiting for another app, mouse or context is dropped either way, as
+    /// it would never be delivered to this one.
     public enum Admission: Equatable, Sendable {
         case accepted
         case refused
@@ -222,7 +223,14 @@ public struct SmoothScrollPlanner: Sendable {
                 lastEnd = segment.start + segment.duration
                 let leftV = segment.vertical - Double(segment.emittedVertical)
                 let leftH = segment.horizontal - Double(segment.emittedHorizontal)
-                carry = (segment.context, leftV, leftH)
+                // A part of a pixel still held from an earlier stretch adds up with this one; one held for another
+                // context is never delivered to this one, so it counts as thrown away.
+                if let held = carry, held.context == segment.context {
+                    carry = (segment.context, held.vertical + leftV, held.horizontal + leftH)
+                } else {
+                    if let held = carry { discarded.add(SmoothScrollDiscard(vertical: held.vertical, horizontal: held.horizontal)) }
+                    carry = (segment.context, leftV, leftH)
+                }
             } else {
                 segments[0] = segment
             }

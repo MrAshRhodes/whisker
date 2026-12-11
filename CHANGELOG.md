@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Forgetting a mouse under Not Connected in Settings › Devices asks first, and says how many button mappings that switch to its speed presets are removed with it. The user guide now describes forgetting a mouse ([#45]).
 - The user guide lists Extra button discovery and Two-button chords in its contents, describes Cancel Sequence and Wheel settings couldn't be restored… in its menu bar table, and says that Record Button… adds a mapping straight away ([#49]).
 - The home page's example mapping heading no longer skips a heading level ([#50]).
+- Apply settings, device profiles and pointer speed preset buttons for a mouse whose identifier in the settings file uses upper-case hex or spaces around its serial number. Loading the file now rewrites such identifiers the way Whisker names the mouse and reports it, and an identifier with a plus or minus sign is no longer read as a different mouse ([#60]).
+- Report pointer speed preset names with spaces around them when checking a settings file, rather than trimming them without a word ([#61]).
+- Keep the part of a pixel left over when smoothed stretches of wheel movement finish back to back, such as after a quick reversal, rather than losing it ([#62]).
+- Stop smooth scrolling from going up to 75% too far on slow wheel notches while a modifier slows the wheel down ([#63]).
 
 ## [0.2.0] - 2026-11-13
 
@@ -118,3 +122,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#54]: https://github.com/MrAshRhodes/whisker/issues/54
 [#55]: https://github.com/MrAshRhodes/whisker/issues/55
 [#56]: https://github.com/MrAshRhodes/whisker/issues/56
+[#60]: https://github.com/MrAshRhodes/whisker/issues/60
+[#61]: https://github.com/MrAshRhodes/whisker/issues/61
+[#62]: https://github.com/MrAshRhodes/whisker/issues/62
+[#63]: https://github.com/MrAshRhodes/whisker/issues/63

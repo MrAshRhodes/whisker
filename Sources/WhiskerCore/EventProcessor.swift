@@ -142,8 +142,12 @@ public enum EventPlan: Equatable, Sendable {
 
 /// A wheel notch whose distance smoothing may spread over time.
 public struct SmoothRequest: Equatable, Sendable {
-    /// The distance after wheel mappings, direction, sideways, distance and scaling.
+    /// The distance to spread, after wheel mappings, direction, sideways, distance and scaling. Scaling here is
+    /// exact: the smoother holds the part of a pixel itself.
     public var sample: ScrollSample
+    /// What the event carries when it isn't smoothed: the same distance with scaling in whole units, the rest
+    /// kept for the next notch as it would be with smoothing off.
+    public var fallback: ScrollSample
     /// Modifier flags the transformation used up; the generated events leave them out.
     public var removing: ModifierSet
     public var device: String
@@ -156,7 +160,8 @@ public struct SmoothRequest: Equatable, Sendable {
 
     /// What happens to the event when nothing is smoothed.
     public var unsmoothed: EventPlan {
-        changed ? .scroll(sample, removing: removing) : .passThrough
+        guard changed else { return .passThrough }
+        return fallback.isZero ? .swallow : .scroll(fallback, removing: removing)
     }
 }
 
@@ -721,24 +726,30 @@ public struct EventProcessor: Sendable {
             changed = true
         }
 
+        // Only a notch from a mouse the tap is sure of is smoothed. The sideways-stream path keeps its own
+        // delivery: it is continuous input, which returned above, and it is never smoothed.
+        let smoothing = scroll.smoothScrolling && hold == nil && fired == nil && event.device?.exact == true
+
         // Scaling comes last, on the distance and direction the app would otherwise receive. Only the modifiers
         // it used up are removed, so a held key that did nothing here still reaches the app.
         let device = event.device?.id
         let scaling = scroll.usableModifierScaling
+        var spread = rewritten
         if let scaled = scaler.scale(rewritten, by: scaling, held: event.modifiers, device: device, profile: resolved.profileID, at: event.timestamp),
            let scaling {
-            if scaled.isZero { return .swallow }
+            // The smoother keeps the part of a pixel itself. Given the whole units, it would get that part twice:
+            // once now in the fractional lines, and again once the scaler's leftover makes up a whole pixel.
+            spread = ScrollScaler.exactly(rewritten, by: scaling)
+            if scaled.isZero, !smoothing { return .swallow }
             rewritten = scaled
             removing.formUnion(scaling.modifiers.withoutFunction)
             changed = true
         }
 
-        // Only a notch from a mouse the tap is sure of is smoothed. The sideways-stream path keeps its own
-        // delivery: it is continuous input, which returned above, and it is never smoothed.
-        if scroll.smoothScrolling, hold == nil, fired == nil, !rewritten.isZero, let attribution = event.device, attribution.exact {
+        if smoothing, !spread.isZero, let attribution = event.device {
             return .smooth(SmoothRequest(
-                sample: rewritten, removing: removing, device: attribution.id, profile: resolved.profileID, app: event.app,
-                duration: ScrollMath.smoothDurationRange.clamp(scroll.smoothDuration), changed: changed
+                sample: spread, fallback: rewritten, removing: removing, device: attribution.id, profile: resolved.profileID,
+                app: event.app, duration: ScrollMath.smoothDurationRange.clamp(scroll.smoothDuration), changed: changed
             ))
         }
 

@@ -13,11 +13,13 @@ public struct DeviceIdentity: Hashable, Sendable, Identifiable, CustomStringConv
         self.serial = (trimmed?.isEmpty ?? true) ? nil : trimmed
     }
 
-    /// Parses `vvvv:pppp` or `vvvv:pppp:serial`.
+    /// Parses `vvvv:pppp` or `vvvv:pppp:serial`, with four hex digits each for vendor and product. Settings use
+    /// the spelling `id` gives back, which can differ (upper-case hex, spaces around the serial).
     public init?(id: String) {
         let parts = id.split(separator: ":", maxSplits: 2, omittingEmptySubsequences: false)
         guard parts.count >= 2,
               parts[0].count == 4, parts[1].count == 4,
+              parts[0].allSatisfy(\.isHexDigit), parts[1].allSatisfy(\.isHexDigit),
               let vendor = Int(parts[0], radix: 16), let product = Int(parts[1], radix: 16)
         else { return nil }
         if parts.count == 3 {

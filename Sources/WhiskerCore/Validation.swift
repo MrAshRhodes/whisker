@@ -54,14 +54,28 @@ extension WhiskerSettings {
         }
         result.general.bypassApps = bypassApps
 
-        // Devices.
-        for (id, device) in devices.sorted(by: { $0.key < $1.key }) {
-            let path = "devices[\(id)]"
-            guard DeviceIdentity(id: id) != nil else {
+        // Devices. Settings are looked up by the id a connected mouse gets, so a key spelt any other way (upper-case
+        // hex, spaces around the serial) is moved to that spelling rather than left never to apply.
+        result.devices = [:]
+        var movedDevices: [String: String] = [:]
+        for (key, device) in devices.sorted(by: { $0.key < $1.key }) {
+            let path = "devices[\(key)]"
+            guard let id = DeviceIdentity(id: key)?.id else {
                 issues.append(ValidationIssue(path, "Not a device identifier (expected vendor:product in hex)."))
-                result.devices[id] = nil
                 continue
             }
+            if id != key {
+                guard devices[id] == nil, result.devices[id] == nil else {
+                    issues.append(ValidationIssue(path, "Another entry already has the settings for “\(id)”."))
+                    continue
+                }
+                issues.append(ValidationIssue(path, "Device identifiers are written “\(id)”."))
+                movedDevices[key] = id
+            }
+            result.devices[id] = device
+        }
+        for (id, device) in result.devices.sorted(by: { $0.key < $1.key }) {
+            let path = "devices[\(id)]"
             if let angle = PointerOrientationMath.normalisedDegrees(device.rotationDegrees) {
                 result.devices[id]?.rotationDegrees = angle
             } else {
@@ -141,7 +155,9 @@ extension WhiskerSettings {
             if profile.match.devices.isEmpty || profile.match.apps.isEmpty {
                 issues.append(ValidationIssue("\(path).match", "A profile must match at least one device and one app (use “*” for any)."))
             }
-            profiles.append(Self.repair(profile, path: path, allowPrimary: general.allowPrimaryButtonRemap, devices: result.devices, issues: &issues))
+            var matched = profile
+            matched.match.devices = Self.canonicalDeviceMatches(profile.match.devices, path: "\(path).match.devices", issues: &issues)
+            profiles.append(Self.repair(matched, path: path, allowPrimary: general.allowPrimaryButtonRemap, devices: result.devices, issues: &issues))
         }
 
         if !profiles.contains(where: \.isDefault) {
@@ -177,9 +193,24 @@ extension WhiskerSettings {
         }
 
         result.profiles = profiles
-        result.nestedUnknownFields = nestedUnknownFields
+        result.nestedUnknownFields = SettingsCodec.movingDeviceFields(nestedUnknownFields, renamed: movedDevices)
         result.pruneNestedUnknownFields()
         return (result, issues)
+    }
+
+    /// A profile's device entries in the spelling connected mice get. Anything that isn't a device identifier, such
+    /// as "*", is left as it is.
+    private static func canonicalDeviceMatches(_ entries: [String], path: String, issues: inout [ValidationIssue]) -> [String] {
+        var kept: [String] = []
+        for (index, entry) in entries.enumerated() {
+            guard let id = DeviceIdentity(id: entry)?.id, id != entry else {
+                kept.append(entry)
+                continue
+            }
+            issues.append(ValidationIssue("\(path)[\(index)]", "Device identifiers are written “\(id)”."))
+            if !entries.contains(id), !kept.contains(id) { kept.append(id) }
+        }
+        return kept
     }
 
     /// Fixes one device's presets: drops the ones that can't be addressed (no id, a repeated id, over the limit),
@@ -214,6 +245,8 @@ extension WhiskerSettings {
             } else {
                 if preset.name.count > PointerPreset.maxNameLength || preset.name.contains(where: \.isNewline) {
                     issues.append(ValidationIssue("\(presetPath).name", "A name is one line of at most \(PointerPreset.maxNameLength) characters."))
+                } else if name != preset.name {
+                    issues.append(ValidationIssue("\(presetPath).name", "Has spaces around the name."))
                 }
                 fixed.name = name
             }
@@ -275,6 +308,10 @@ extension WhiskerSettings {
             if let problem = problem(with: mapping, allowPrimary: allowPrimary) {
                 issues.append(ValidationIssue(mappingPath, problem))
                 continue
+            }
+            if case let .pointerPreset(deviceID, presetID) = mapping.action, let id = DeviceIdentity(id: deviceID)?.id, id != deviceID {
+                issues.append(ValidationIssue("\(mappingPath).action.device", "Device identifiers are written “\(id)”."))
+                mapping.action = .pointerPreset(deviceID: id, presetID: presetID)
             }
             if case let .pointerPreset(deviceID, presetID) = mapping.action, devices[deviceID]?.pointerPreset(id: presetID) == nil {
                 issues.append(ValidationIssue(mappingPath, "The pointer speed preset doesn’t exist for that mouse."))
