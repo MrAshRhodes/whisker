@@ -39,7 +39,7 @@ jobs:
     timeout-minutes: 90
     steps:
       - name: Check out the repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
@@ -65,9 +65,17 @@ jobs:
           # Published assets are immutable: the Homebrew cask pins the zip's sha256, and every
           # build differs byte for byte, so replacing an asset would break `brew install`.
           exists=false
-          if gh release view "$GITHUB_REF_NAME" > /dev/null 2>&1; then
+          errors="$RUNNER_TEMP/tag-release.err"
+          if draft="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$GITHUB_REF_NAME" --jq .draft 2> "$errors")"; then
+            if [[ "$draft" != false ]]; then
+              echo "::error::The release for $GITHUB_REF_NAME is not published. Inspect the draft before retrying."
+              exit 1
+            fi
             exists=true
             echo "::notice title=Release already published::$GITHUB_REF_NAME already has a release, so nothing is rebuilt or replaced. Cut a new version to publish new artifacts."
+          elif ! grep -q 'HTTP 404' "$errors"; then
+            cat "$errors" >&2
+            exit 1
           fi
           {
             echo "version=$version"
@@ -108,10 +116,11 @@ jobs:
       # Sparkle offers an update only when its build number (CFBundleVersion) is higher than the
       # installed app's, and the build number is this workflow's run number. A recreated or renamed
       # workflow would restart the count and silently stop every installed copy from updating.
-      - name: Check the build number
+      - name: Check update continuity
         if: steps.version.outputs.exists != 'true'
         env:
           GH_TOKEN: ${{ github.token }}
+          WHISKER_SPARKLE_PUBLIC_KEY: ${{ vars.WHISKER_SPARKLE_PUBLIC_KEY }}
         run: |
           set -euo pipefail
           errors="$RUNNER_TEMP/latest-release.err"
@@ -127,16 +136,8 @@ jobs:
           mkdir "$previous_dir"
           gh release download "$previous_tag" --pattern 'Whisker-*.zip' --dir "$previous_dir"
           unzip -p "$previous_dir"/Whisker-*.zip Whisker.app/Contents/Info.plist > "$previous_dir/Info.plist"
-          previous_build="$(plutil -extract CFBundleVersion raw -o - "$previous_dir/Info.plist")"
-          if [[ ! "$previous_build" =~ ^[0-9]+$ ]]; then
-            echo "::error title=Unexpected build number::$previous_tag has the build number '$previous_build', which is not a plain number."
-            exit 1
-          fi
-          if (( GITHUB_RUN_NUMBER <= 10#$previous_build )); then
-            echo "::error title=Build number too low::This run's number ($GITHUB_RUN_NUMBER) is not higher than $previous_tag's build number ($previous_build), so installed copies would not be offered this release."
-            exit 1
-          fi
-          echo "Build number $GITHUB_RUN_NUMBER is higher than $previous_tag's ($previous_build)."
+          echo "Checking update compatibility with $previous_tag."
+          Scripts/check_update_continuity.sh "$previous_dir/Info.plist" "$GITHUB_RUN_NUMBER"
 
       # Fails before the build when the signing secrets are missing: an ad-hoc release would
       # reset Accessibility permission for every user who updates.
@@ -239,9 +240,9 @@ jobs:
             --notes-file "$RUNNER_TEMP/release-notes.md" \
             ${flags[@]+"${flags[@]}"}
 
-      # The feed URL is served by GitHub Pages, so republish the site with this release's appcast.xml.
+      # Retry dispatch even for a published tag: Pages always reads the latest stable release.
       - name: Publish the update feed to GitHub Pages
-        if: steps.version.outputs.exists != 'true' && steps.version.outputs.prerelease != 'true'
+        if: steps.version.outputs.prerelease == 'false'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh workflow run pages.yml --repo "$GITHUB_REPOSITORY" --ref main

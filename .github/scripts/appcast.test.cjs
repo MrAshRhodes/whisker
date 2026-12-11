@@ -23,6 +23,28 @@ function run(command, args) {
   return result.stdout;
 }
 
+test('a later build must still be verifiable by the previous stable app', t => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'whisker-update-continuity-'));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  const plist = path.join(dir, 'Info.plist');
+  fs.copyFileSync(path.join(root, 'Resources/Info.plist'), plist);
+  run('plutil', ['-replace', 'CFBundleVersion', '-string', '4', plist]);
+  run('plutil', ['-replace', 'SUPublicEDKey', '-string', publicKey, plist]);
+
+  const check = (build, key) => spawnSync(path.join(root, 'Scripts/check_update_continuity.sh'), [plist, build], {
+    env: { ...process.env, WHISKER_SPARKLE_PUBLIC_KEY: key }, encoding: 'utf8',
+  });
+  assert.equal(check('5', publicKey).status, 0);
+  for (const [build, key, reason] of [
+    ['4', publicKey, /higher/],
+    ['5', Buffer.alloc(32).toString('base64'), /public key must match/],
+  ]) {
+    const result = check(build, key);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, reason);
+  }
+});
+
 function fixture(t, { plist = {}, notes = changelog } = {}) {
   assert.ok(fs.existsSync(path.join(tools, 'generate_appcast')), 'Run `swift build` to resolve Sparkle first');
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'whisker-appcast-test-'));
