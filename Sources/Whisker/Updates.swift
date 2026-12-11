@@ -4,6 +4,15 @@ import os
 
 let updateLog = Logger(subsystem: WhiskerInfo.bundleIdentifier, category: "updates")
 
+/// A scheduled check found an update while Whisker wasn't being looked at, so Sparkle's alert hasn't been seen yet.
+/// A menu bar app has no Dock icon to bounce, so this is what the menus show until the alert gets attention.
+struct PendingUpdate: Equatable {
+    /// The version people see, such as "0.3.0".
+    var version: String
+
+    var menuTitle: String { "Update Available: Whisker \(version)…" }
+}
+
 /// The updater operations Whisker relies on. Sparkle in the app; a fake in tests.
 @MainActor
 protocol UpdateEngine: AnyObject {
@@ -13,6 +22,8 @@ protocol UpdateEngine: AnyObject {
     var lastUpdateCheckDate: Date? { get }
     /// Called when `canCheckForUpdates` or `lastUpdateCheckDate` may have changed.
     var onChange: (() -> Void)? { get set }
+    /// Called with the update a scheduled check found, and with nil once its alert has been seen or the session ended.
+    var onPendingUpdateChange: ((PendingUpdate?) -> Void)? { get set }
     func start() throws
     func checkForUpdates()
 }
@@ -23,6 +34,8 @@ protocol UpdateEngine: AnyObject {
 ///   so nothing is requested until they choose one or check by hand.
 /// - A copy installed by Homebrew never builds an updater; it points to `brew upgrade` instead.
 /// - A build without an update signing key (built from source, ad-hoc) explains that it can't update itself.
+/// - An update a scheduled check finds is held back and shown as `pendingUpdate`; choosing that menu item brings
+///   Sparkle's alert forward. Sparkle would otherwise show it behind other apps, where nobody sees it.
 @MainActor
 final class UpdateController: NSObject, ObservableObject, NSMenuItemValidation {
     enum Availability: Equatable {
@@ -49,6 +62,9 @@ final class UpdateController: NSObject, ObservableObject, NSMenuItemValidation {
     @Published private(set) var frequency: UpdateCheckFrequency = .never
     @Published private(set) var canCheckNow = true
     @Published private(set) var lastCheck: Date?
+    @Published private(set) var pendingUpdate: PendingUpdate?
+    /// Called after `pendingUpdate` changes. A `$pendingUpdate` sink would run before the new value is set.
+    var onPendingUpdateChange: (() -> Void)?
 
     private let engine: UpdateEngine?
     private let presentNotice: @MainActor (Notice) -> Void
@@ -81,6 +97,7 @@ final class UpdateController: NSObject, ObservableObject, NSMenuItemValidation {
             return
         }
         engine.onChange = { [weak self] in self?.refresh() }
+        engine.onPendingUpdateChange = { [weak self] in self?.setPendingUpdate($0) }
         frequency = UpdateCheckFrequency(
             automaticChecks: engine.automaticallyChecksForUpdates,
             interval: engine.updateCheckInterval
@@ -105,7 +122,9 @@ final class UpdateController: NSObject, ObservableObject, NSMenuItemValidation {
         switch availability {
         case .ready:
             guard let engine, startIfNeeded(reportingErrors: true) else { return }
-            guard engine.canCheckForUpdates else {
+            // A pending update's alert already exists, and Sparkle brings it forward whether or not
+            // `canCheckForUpdates` has caught up with it.
+            guard engine.canCheckForUpdates || pendingUpdate != nil else {
                 refresh()
                 return
             }
@@ -151,11 +170,18 @@ final class UpdateController: NSObject, ObservableObject, NSMenuItemValidation {
     }
 
     func validateMenuItem(_ menuItem: NSMenuItem) -> Bool {
-        if menuItem.action == #selector(checkForUpdates(_:)) { return canCheckNow }
+        if menuItem.action == #selector(checkForUpdates(_:)) { return canCheckNow || pendingUpdate != nil }
         return true
     }
 
     // MARK: - Private
+
+    private func setPendingUpdate(_ update: PendingUpdate?) {
+        guard pendingUpdate != update else { return }
+        pendingUpdate = update
+        refresh()
+        onPendingUpdateChange?()
+    }
 
     private func startIfNeeded(reportingErrors: Bool) -> Bool {
         guard let engine else { return false }

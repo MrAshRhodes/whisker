@@ -613,7 +613,10 @@ file (see [Pointer speed presets](#pointer-speed-presets)).
 
 Direct downloads update in place with [Sparkle](https://sparkle-project.org). Choose
 **Check for Updates…** from the menu bar menu, or pick a schedule under Updates in the settings
-window. Automatic checks are off by default. Whisker asks before downloading and again before
+window. Automatic checks are off by default. When an automatic check finds an update, an **Update
+Available: Whisker x.y.z…** item appears in the menu bar menu, and the menu bar icon stays visible
+even if you hid it, until you have seen the update window; choose the item to bring that window
+forward. Whisker asks before downloading and again before
 installing. The update feed and every update archive must carry a valid Whisker update signature,
 which Sparkle checks before unpacking the archive, and Sparkle also checks the new app's code
 signature before installing it.

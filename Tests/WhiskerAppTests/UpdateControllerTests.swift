@@ -191,6 +191,56 @@ struct UpdateControllerTests {
         #expect(notices.items.isEmpty)
     }
 
+    @Test func aScheduledUpdateIsRemindedUntilItsAlertGetsAttention() {
+        let engine = FakeUpdateEngine()
+        engine.automaticallyChecksForUpdates = true
+        let controller = makeController(engine)
+        var seen: [PendingUpdate?] = []
+        controller.onPendingUpdateChange = { seen.append(controller.pendingUpdate) }
+        #expect(controller.pendingUpdate == nil)
+
+        let update = PendingUpdate(version: "0.3.0")
+        #expect(update.menuTitle == "Update Available: Whisker 0.3.0…")
+        engine.onPendingUpdateChange?(update)
+        engine.onPendingUpdateChange?(update)
+        #expect(controller.pendingUpdate == update)
+        // Observers see the new value, once per change.
+        #expect(seen == [update])
+
+        engine.onPendingUpdateChange?(nil)
+        engine.onPendingUpdateChange?(nil)
+        #expect(controller.pendingUpdate == nil)
+        #expect(seen == [update, nil])
+    }
+
+    @Test func choosingTheReminderBringsTheAlertForwardWhileCheckingIsStillBusy() {
+        let engine = FakeUpdateEngine()
+        engine.automaticallyChecksForUpdates = true
+        let notices = NoticeLog()
+        let controller = makeController(engine, notices: notices)
+        let item = NSMenuItem(
+            title: "Update Available: Whisker 0.3.0…", action: #selector(UpdateController.checkForUpdates(_:)), keyEquivalent: ""
+        )
+        item.target = controller
+
+        // Sparkle's `canCheckForUpdates` can lag behind the found update; the reminder must still work.
+        engine.canCheckForUpdates = false
+        engine.onChange?()
+        #expect(!controller.validateMenuItem(item))
+        controller.checkForUpdates(item)
+        #expect(!engine.events.contains("check"))
+
+        engine.onPendingUpdateChange?(PendingUpdate(version: "0.3.0"))
+        #expect(controller.validateMenuItem(item))
+        engine.events = []
+        controller.checkForUpdates(item)
+        #expect(engine.events == ["check"])
+        #expect(notices.items.isEmpty)
+
+        engine.onPendingUpdateChange?(nil)
+        #expect(!controller.validateMenuItem(item))
+    }
+
     @Test(arguments: [nil, "1.5.4"] as [String?])
     func homebrewNeverBuildsAnUpdaterEvenWithoutAKey(_ caskVersion: String?) throws {
         var built = false
@@ -315,6 +365,7 @@ private final class FakeUpdateEngine: UpdateEngine {
     var canCheckForUpdates = true
     var lastUpdateCheckDate: Date?
     var onChange: (() -> Void)?
+    var onPendingUpdateChange: ((PendingUpdate?) -> Void)?
     var startError: Error?
 
     func start() throws {

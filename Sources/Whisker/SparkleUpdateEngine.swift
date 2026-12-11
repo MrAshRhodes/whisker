@@ -6,6 +6,7 @@ import Sparkle
 @MainActor
 final class SparkleUpdateEngine: UpdateEngine {
     var onChange: (() -> Void)?
+    var onPendingUpdateChange: ((PendingUpdate?) -> Void)?
 
     private let controller: SPUStandardUpdaterController
     /// Retained here because Sparkle holds its delegates weakly.
@@ -23,6 +24,7 @@ final class SparkleUpdateEngine: UpdateEngine {
             userDriverDelegate: delegate
         )
         delegate.onCycleFinished = { [weak self] in self?.onChange?() }
+        delegate.onPendingUpdateChange = { [weak self] in self?.onPendingUpdateChange?($0) }
         observation = controller.updater.observe(\.canCheckForUpdates, options: [.new]) { [weak self] _, _ in
             Task { @MainActor in self?.onChange?() }
         }
@@ -55,8 +57,9 @@ final class SparkleUpdateEngine: UpdateEngine {
 
 /// Sparkle delegate callbacks. A separate object because the controller takes its delegates up front.
 @MainActor
-final class SparkleUpdaterDelegate: NSObject, SPUUpdaterDelegate, SPUStandardUserDriverDelegate {
+final class SparkleUpdaterDelegate: NSObject, SPUUpdaterDelegate, @preconcurrency SPUStandardUserDriverDelegate {
     var onCycleFinished: (() -> Void)?
+    var onPendingUpdateChange: ((PendingUpdate?) -> Void)?
 
     /// Never ask "Check for updates automatically?": the choice lives in Settings and starts off.
     /// (Info.plist already sets `SUEnableAutomaticChecks`, which also suppresses the prompt.)
@@ -79,6 +82,38 @@ final class SparkleUpdaterDelegate: NSObject, SPUUpdaterDelegate, SPUStandardUse
         onCycleFinished?()
     }
 
-    /// Scheduled update alerts from a menu bar app shouldn't steal focus; Sparkle shows them behind the active app.
+    /// Scheduled update alerts from a menu bar app shouldn't steal focus, and Sparkle would show them behind the
+    /// active app where nobody finds them. So the menus remind instead, through the callbacks below.
     nonisolated var supportsGentleScheduledUpdateReminders: Bool { true }
+
+    /// Whisker handles a scheduled update itself unless Sparkle is about to show it in focus anyway (just after
+    /// launch). Held back, the alert appears when the reminder in the menu is chosen.
+    func standardUserDriverShouldHandleShowingScheduledUpdate(
+        _ update: SUAppcastItem,
+        andInImmediateFocus immediateFocus: Bool
+    ) -> Bool {
+        immediateFocus
+    }
+
+    /// Called for every update about to be shown, including the one Sparkle shows in focus. Only scheduled ones
+    /// need a reminder; the person who asked for a check is already looking at the alert.
+    func standardUserDriverWillHandleShowingUpdate(
+        _ handleShowingUpdate: Bool,
+        forUpdate update: SUAppcastItem,
+        state: SPUUserUpdateState
+    ) {
+        guard !state.userInitiated else { return }
+        updateLog.info("Whisker \(update.displayVersionString, privacy: .public) is available; reminding in the menu")
+        onPendingUpdateChange?(PendingUpdate(version: update.displayVersionString))
+    }
+
+    /// The alert came to the front, or an answer was given.
+    func standardUserDriverDidReceiveUserAttention(forUpdate update: SUAppcastItem) {
+        onPendingUpdateChange?(nil)
+    }
+
+    /// The session ended without the alert getting attention: dismissed, skipped or failed.
+    func standardUserDriverWillFinishUpdateSession() {
+        onPendingUpdateChange?(nil)
+    }
 }

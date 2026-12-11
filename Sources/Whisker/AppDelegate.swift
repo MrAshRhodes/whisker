@@ -25,6 +25,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
         _ = UpdateController.shared
         NSApp.mainMenu = makeMainMenu()
+        UpdateController.shared.onPendingUpdateChange = { [weak self] in self?.updateReminderChanged() }
         model.onStatusChange = { [weak self] in self?.refreshStatusItem() }
         model.pointer.onAttention = { [weak self] in self?.showPointerSettings() }
         model.start()
@@ -88,11 +89,34 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     // MARK: Status item
 
+    /// Where a scheduled update found while Whisker isn't in focus is reminded: the status menu and the app menu,
+    /// and the menu bar icon even if it is hidden. Choosing the item brings Sparkle's alert forward.
+    private var appMenuUpdateItem: NSMenuItem?
+
+    private func updateAvailableItem(_ update: PendingUpdate) -> NSMenuItem {
+        let item = NSMenuItem(title: update.menuTitle, action: #selector(UpdateController.checkForUpdates(_:)), keyEquivalent: "")
+        item.target = UpdateController.shared
+        return item
+    }
+
+    private func updateReminderChanged() {
+        refreshStatusItem()
+        guard let appMenu = NSApp.mainMenu?.items.first?.submenu else { return }
+        if let appMenuUpdateItem { appMenu.removeItem(appMenuUpdateItem) }
+        appMenuUpdateItem = nil
+        guard let update = UpdateController.shared.pendingUpdate else { return }
+        let item = updateAvailableItem(update)
+        let check = appMenu.indexOfItem(withTarget: UpdateController.shared, andAction: #selector(UpdateController.checkForUpdates(_:)))
+        appMenu.insertItem(item, at: max(check, 0))
+        appMenuUpdateItem = item
+    }
+
     private func refreshStatusItem() {
-        // A held Click Lock or a running auto-scroll is shown even when the icon is switched off, so neither goes unseen.
+        // A held Click Lock, a running auto-scroll or a waiting update is shown even when the icon is switched off, so none goes unseen.
         let lockHeld = model.clickLockActive
         let scrolling = model.autoScrollActive
-        guard model.store.settings.general.showMenuBarIcon || lockHeld || scrolling else {
+        let pendingUpdate = UpdateController.shared.pendingUpdate
+        guard model.store.settings.general.showMenuBarIcon || lockHeld || scrolling || pendingUpdate != nil else {
             if let statusItem { NSStatusBar.system.removeStatusItem(statusItem) }
             statusItem = nil
             return
@@ -118,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if active, let app = model.bypassedAppName { tip = "Whisker (bypassed for \(app))" }
         if scrolling { tip = "Whisker: auto-scroll is on. Click or scroll to stop it." }
         if lockHeld { tip += "\nClick Lock is on: press the primary button to let go" }
+        if let pendingUpdate { tip += "\nWhisker \(pendingUpdate.version) is available" }
         if !model.pointer.restoreFailures.isEmpty { tip += "\nPointer settings couldn’t be restored" }
         if !model.wheel.restoreFailures.isEmpty { tip += "\nWheel settings couldn’t be restored" }
         button.toolTip = tip
@@ -129,6 +154,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let release = NSMenuItem(title: "Release Click Lock", action: #selector(releaseClickLock), keyEquivalent: "")
             release.target = self
             menu.addItem(release)
+            menu.addItem(.separator())
+        }
+        if let update = UpdateController.shared.pendingUpdate {
+            menu.addItem(updateAvailableItem(update))
             menu.addItem(.separator())
         }
         let enabled = NSMenuItem(title: "Enabled", action: #selector(toggleEnabled(_:)), keyEquivalent: "")
