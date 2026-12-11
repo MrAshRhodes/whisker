@@ -183,7 +183,8 @@ if ((WANT_ZIP)); then
   # --norsrc/--noextattr keep macOS provenance attributes out of the archive; they would
   # otherwise become ._* entries that plain `unzip` extracts into the signed bundle.
   ditto -c -k --norsrc --noextattr --keepParent "$APP" "$ZIP"
-  if unzip -Z1 "$ZIP" | grep -Eq '(^|/)\._|^__MACOSX/'; then
+  zip_entries="$(unzip -Z1 "$ZIP")" || die "could not list the contents of ${ZIP#"$ROOT"/}"
+  if grep -Eq '(^|/)\._|^__MACOSX/' <<< "$zip_entries"; then
     die "${ZIP#"$ROOT"/} contains AppleDouble (._*) entries"
   fi
 
