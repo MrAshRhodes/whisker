@@ -187,6 +187,8 @@ public struct EventProcessor: Sendable {
     }
 
     private var held: [Press: Action] = [:]
+    /// Releases owed for presses forgotten because the same button went down again before its release arrived.
+    private var forgottenReleases: [(button: Int, action: Action)] = []
     /// Buttons still physically down whose press Whisker swallowed before it stood aside for an app. The
     /// app never saw them go down, so it mustn't see them go up or drag either.
     private var orphaned: Set<Press> = []
@@ -316,12 +318,22 @@ public struct EventProcessor: Sendable {
         }
     }
 
+    /// The releases owed for presses forgotten because the same button went down again before its release arrived:
+    /// a click or repeating key the old press was holding for its mapping, and the button a swapped press was
+    /// delivered as. `process` leaves them here instead of dropping them, so a caller must post them, in this order,
+    /// before it acts on the plan of the press that forgot them. A second call returns nothing.
+    public mutating func takeForgottenReleases() -> [(button: Int, action: Action)] {
+        defer { forgottenReleases.removeAll() }
+        return forgottenReleases
+    }
+
     /// Lets go of everything held, returning the actions to finish (e.g. release a synthetic click).
     /// Called when Whisker is turned off, the Mac sleeps or the app quits. A Click Lock ends too, ending with
     /// its one release among the actions returned.
     public mutating func releaseAll(because reason: ClickLockEnd = .quit) -> [(button: Int, action: Action)] {
         slowPointer.cancel()
-        var released = held.sorted {
+        var released = takeForgottenReleases()
+        released += held.sorted {
             ($0.key.button, $0.key.device ?? "") < ($1.key.button, $1.key.device ?? "")
         }.filter { $0.value.followsTrigger }.map { (button: $0.key.button, action: $0.value) }
         if let owner = clickLock.end(reason) { released.append((button: owner.trigger, action: .clickLock)) }
@@ -448,12 +460,17 @@ public struct EventProcessor: Sendable {
         // used to stop it still reaches what is under the pointer.
         let running = autoScroll
         autoScroll = nil
-        // A down without an up (missed event): finish the old one first by treating it as released.
+        // A down without an up (missed event): finish the old one first by treating it as released. Its release
+        // is owed to whoever performs the plan: see `takeForgottenReleases()`.
         let press = Press(button, event.device)
-        held[press] = nil
+        if let old = held.removeValue(forKey: press), old.followsTrigger {
+            forgottenReleases.append((button: button, action: old))
+        }
         orphaned.remove(press)
         passedDown.remove(press)
-        swaps.forget(button, from: event.device)
+        if let target = swaps.forget(button, from: event.device) {
+            forgottenReleases.append((button: button, action: .click(button: target, modifiers: [])))
+        }
         slowPointer.preparePress(button: button, device: event.device)
         if hold?.button == button, hold?.device == press.device { endHold(cancelled: false) }
         if gesture?.button == button, gesture?.device == press.device { gesture = nil }

@@ -43,6 +43,54 @@ struct EventProcessorTests {
         #expect(processor.process(event(.buttonUp(2)), settings: settings) == .perform(click, .up))
     }
 
+    @Test(arguments: [
+        Action.click(button: 2, modifiers: []),
+        Action.shortcut(KeyShortcut(keyCode: 0x7E), repeatWhileHeld: true),
+    ])
+    func aButtonPressedAgainBeforeItsReleaseOwesTheReleaseOfTheFirstPress(_ held: Action) {
+        var processor = EventProcessor()
+        let settings = compiled([
+            Mapping(trigger: .button(3), action: held),
+            Mapping(trigger: .button(3), modifiers: .command, action: .navigate(.back)),
+        ])
+        #expect(processor.process(event(.buttonDown(3)), settings: settings) == .perform(held, .down))
+        #expect(processor.takeForgottenReleases().isEmpty)
+
+        // The release never arrived, and the button goes down again under a mapping of its own.
+        #expect(processor.process(event(.buttonDown(3), .command), settings: settings) == .perform(.navigate(.back), .once))
+        let owed = processor.takeForgottenReleases()
+        #expect(owed.map(\.button) == [3])
+        #expect(owed.map(\.action) == [held])
+        #expect(processor.takeForgottenReleases().isEmpty)
+        #expect(processor.process(event(.buttonUp(3), .command), settings: settings) == .swallow)
+        #expect(processor.releaseAll().isEmpty)
+    }
+
+    @Test func aRepeatedPressOwesNothingWhenThereIsNothingToLetGoOf() {
+        var processor = EventProcessor()
+        let click = Action.click(button: 2, modifiers: [])
+        let settings = compiled([Mapping(trigger: .button(2), action: click)])
+        let otherMouse = DeviceAttribution(id: "1234:abcd", exact: true)
+        // Another mouse pressing the same button is another press, and a once-only action holds nothing.
+        _ = processor.process(event(.buttonDown(2)), settings: settings)
+        _ = processor.process(event(.buttonDown(2), device: otherMouse), settings: settings)
+        _ = processor.process(event(.buttonDown(3)), settings: settings)
+        _ = processor.process(event(.buttonDown(3)), settings: settings)
+        #expect(processor.takeForgottenReleases().isEmpty)
+        #expect(processor.releaseAll().map(\.action) == [click, click])
+    }
+
+    @Test func aReleaseNobodyTookIsStillFinishedWhenEverythingIsLetGo() {
+        var processor = EventProcessor()
+        let click = Action.click(button: 2, modifiers: [])
+        let settings = compiled([Mapping(trigger: .button(3), action: click)])
+        _ = processor.process(event(.buttonDown(3)), settings: settings)
+        _ = processor.process(event(.buttonDown(3)), settings: settings)
+        // One release for the forgotten press and one for the press that forgot it.
+        #expect(processor.releaseAll().map(\.action) == [click, click])
+        #expect(processor.releaseAll().isEmpty)
+    }
+
     @Test func releaseUsesTheActionThatWasPressedEvenIfSettingsChange() {
         var processor = EventProcessor()
         let repeating = Action.shortcut(KeyShortcut(keyCode: 0x7E), repeatWhileHeld: true)

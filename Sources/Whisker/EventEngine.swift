@@ -652,10 +652,11 @@ final class EventEngine: @unchecked Sendable {
             let plan = state.processor.process(
                 press.event, settings: state.compiled, slowPointerDevices: state.slowPointerDevices, startsClickLock: false
             )
+            let location = CGPoint(x: press.event.location?.x ?? 0, y: press.event.location?.y ?? 0)
+            releaseForgotten(&state, at: location)
             syncAutoScroll(&state)
             reportSlowPointer(&state)
             if ClickInterruption.isCalledOffBy(press.event.kind, plan: plan) { synthesizer.cancelPendingClicks() }
-            let location = CGPoint(x: press.event.location?.x ?? 0, y: press.event.location?.y ?? 0)
             let flags = CGEventFlags(rawValue: press.event.modifiers.eventFlags & ModifierSet([.shift, .control, .option, .command]).eventFlags)
             guard case .buttonDown(let button) = press.event.kind else { continue }
             switch plan {
@@ -676,6 +677,15 @@ final class EventEngine: @unchecked Sendable {
 
     private static func cursorLocation() -> CGPoint {
         CGEvent(source: nil)?.location ?? .zero
+    }
+
+    /// Call with the state lock held, straight after `process`. Lets go of what a press forgot because the same
+    /// button went down again before its release arrived, ahead of whatever the new press does, so a click or a
+    /// repeating key it was holding doesn't stay down.
+    private func releaseForgotten(_ state: inout State, at location: CGPoint) {
+        for (_, action) in state.processor.takeForgottenReleases() {
+            synthesizer.perform(action, phase: .up, at: location, flags: [], clickState: 1)
+        }
     }
 
     // MARK: Tap thread
@@ -761,6 +771,7 @@ final class EventEngine: @unchecked Sendable {
                 input, settings: state.compiled, slowPointerDevices: state.slowPointerDevices, startsClickLock: state.movement?.isReady == true,
                 primaryEscape: primaryEscape
             )
+            releaseForgotten(&state, at: location)
             // A press or scroll that ended an auto-scroll stops its timer before the event goes on, and a press
             // that started one starts it. Both only touch a lock and a timer request, never the UI.
             syncAutoScroll(&state)

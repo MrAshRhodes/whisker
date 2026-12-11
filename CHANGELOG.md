@@ -29,6 +29,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Keep the part of a pixel left over when smoothed stretches of wheel movement finish back to back, such as after a quick reversal, rather than losing it ([#62]).
 - Stop smooth scrolling from going up to 75% too far on slow wheel notches while a modifier slows the wheel down ([#63]).
 - Show a reminder when a scheduled update check finds a new version: Update Available: Whisker x.y.z… appears in the menu bar menu (below Release Click Lock when that is shown) and in the app menu while a Whisker window is open, the menu bar icon stays visible with a tooltip line even if it is hidden, and choosing the item brings the update window to the front. Sparkle used to show that window behind other apps with nothing in the menus to point to it. The reminder goes away once the window has been seen, or the update is dismissed or skipped. Checking by hand and Homebrew copies are unchanged. Verified against a local test feed with a throwaway signing key; the menu item itself was not clicked by hand ([#57]).
+- Let go of the click or repeating key a mapped button was holding when the same button goes down again before its release arrives, or the button a swapped press was delivered as, instead of leaving it held until Whisker is switched off, the Mac sleeps or the event tap pauses ([#64]).
 
 ## [0.2.0] - 2026-11-13
 
@@ -128,3 +129,4 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [#61]: https://github.com/MrAshRhodes/whisker/issues/61
 [#62]: https://github.com/MrAshRhodes/whisker/issues/62
 [#63]: https://github.com/MrAshRhodes/whisker/issues/63
+[#64]: https://github.com/MrAshRhodes/whisker/issues/64
